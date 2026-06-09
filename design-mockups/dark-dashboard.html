@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方向 A · 精致暗色仪表盘</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0c;
+    --bg-elev: #121215;
+    --panel: #161619;
+    --panel-2: #1c1c20;
+    --border: #26262b;
+    --border-soft: #1e1e22;
+    --text: #ededf0;
+    --text-2: #a1a1aa;
+    --text-3: #6b6b73;
+    --accent: #7c6cff;
+    --accent-soft: rgba(124,108,255,.14);
+    --green: #38d39f;
+    --amber: #f5b557;
+    --red: #f76b6b;
+    --radius: 9px;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13.5px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 232px 360px 1fr;
+    height: 100vh;
+  }
+
+  /* ---------- sidebar ---------- */
+  .sidebar {
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 8px 16px;
+  }
+  .brand .logo {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), #a78bff);
+    display: grid; place-items: center;
+    box-shadow: 0 4px 16px var(--accent-soft);
+    font-size: 15px;
+  }
+  .brand .name { font-weight: 600; letter-spacing: -.01em; }
+  .brand .ver { font-size: 10px; color: var(--text-3); font-family: var(--mono); }
+
+  .account {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 10px;
+    display: flex; align-items: center; gap: 9px;
+    margin-bottom: 16px;
+    cursor: pointer;
+  }
+  .account .ava {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(135deg, #f0883e, #f5b557);
+    display: grid; place-items: center; font-weight: 600; color: #1a1a1a;
+  }
+  .account .meta { flex: 1; min-width: 0; }
+  .account .who { font-weight: 500; font-size: 12.5px; }
+  .account .ph { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+  .account .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  .nav-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); padding: 0 8px 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 7px;
+    color: var(--text-2); cursor: pointer; font-weight: 450;
+    margin-bottom: 2px;
+  }
+  .nav-item .ic { width: 16px; text-align: center; opacity: .8; }
+  .nav-item .badge { margin-left: auto; font-size: 10.5px; color: var(--text-3); font-family: var(--mono); }
+  .nav-item:hover { background: var(--panel); color: var(--text); }
+  .nav-item.active { background: var(--accent-soft); color: #c4baff; }
+  .nav-item.active .ic { opacity: 1; }
+
+  .sidebar .spacer { flex: 1; }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 11px 12px;
+  }
+  .stat-card .t { font-size: 11px; color: var(--text-3); margin-bottom: 6px; }
+  .stat-card .row { display: flex; align-items: baseline; gap: 6px; }
+  .stat-card .big { font-size: 19px; font-weight: 600; font-family: var(--mono); }
+  .stat-card .unit { font-size: 11px; color: var(--text-2); }
+
+  /* ---------- list column ---------- */
+  .list-col {
+    background: var(--bg);
+    border-right: 1px solid var(--border-soft);
+    display: flex; flex-direction: column;
+  }
+  .list-head {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .list-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 2px; }
+  .list-head .sub { font-size: 11.5px; color: var(--text-3); }
+  .search {
+    margin-top: 12px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 10px;
+    display: flex; align-items: center; gap: 8px;
+    color: var(--text-3); font-size: 12.5px;
+  }
+  .list-body { flex: 1; overflow-y: auto; padding: 8px; }
+  .seg { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); padding: 10px 8px 6px; }
+
+  .grp {
+    display: flex; align-items: center; gap: 11px;
+    padding: 10px 11px; border-radius: 9px;
+    cursor: pointer; margin-bottom: 2px;
+    border: 1px solid transparent;
+  }
+  .grp:hover { background: var(--panel); }
+  .grp.sel { background: var(--panel-2); border-color: var(--border); }
+  .grp .gava {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: grid; place-items: center; font-size: 15px; flex-shrink: 0;
+  }
+  .gava.c1 { background: linear-gradient(135deg,#2d9cdb,#56b8f0); }
+  .gava.c2 { background: linear-gradient(135deg,#9b59b6,#c084e8); }
+  .gava.c3 { background: linear-gradient(135deg,#27ae8f,#3fd6a8); }
+  .gava.c4 { background: linear-gradient(135deg,#e67e22,#f5b557); }
+  .gava.c5 { background: linear-gradient(135deg,#34495e,#5d7793); }
+  .grp .gmeta { flex: 1; min-width: 0; }
+  .grp .gname { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grp .gsub { font-size: 11px; color: var(--text-3); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .pill {
+    font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 20px;
+    font-family: var(--mono); display: inline-flex; align-items: center; gap: 4px;
+  }
+  .pill.ok { background: rgba(56,211,159,.13); color: var(--green); }
+  .pill.wait { background: rgba(124,108,255,.14); color: #b3a8ff; }
+  .pill.pause { background: rgba(160,160,170,.12); color: var(--text-2); }
+  .pill.fail { background: rgba(247,107,107,.13); color: var(--red); }
+  .pill .pd { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* ---------- detail column ---------- */
+  .detail {
+    background: var(--bg-elev);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    background-image: radial-gradient(900px 400px at 80% -10%, rgba(124,108,255,.07), transparent 70%);
+  }
+  .detail-head {
+    padding: 22px 26px 20px;
+    border-bottom: 1px solid var(--border-soft);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .detail-head .dava {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: linear-gradient(135deg,#2d9cdb,#56b8f0);
+    display: grid; place-items: center; font-size: 21px;
+  }
+  .detail-head .dtitle h1 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+  .detail-head .dtitle .dmeta { font-size: 12px; color: var(--text-3); margin-top: 3px; font-family: var(--mono); }
+  .detail-head .toggle {
+    margin-left: auto; display: flex; align-items: center; gap: 9px;
+    font-size: 12px; color: var(--text-2);
+  }
+  .switch {
+    width: 38px; height: 22px; border-radius: 20px;
+    background: var(--accent); position: relative; cursor: pointer;
+    box-shadow: 0 2px 10px var(--accent-soft);
+  }
+  .switch::after { content:''; position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+
+  .detail-body { padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; max-width: 620px; }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field .lab { font-size: 11.5px; color: var(--text-3); font-weight: 500; letter-spacing: .01em; }
+  .ctrl {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 8px; font-size: 13px;
+    cursor: pointer;
+  }
+  .ctrl.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ctrl .val { font-family: var(--mono); }
+  .ctrl .chev { margin-left: auto; color: var(--text-3); }
+  .ctrl textarea, .ctrl input {
+    background: transparent; border: none; outline: none; color: var(--text);
+    font-family: var(--mono); font-size: 13px; width: 100%; resize: none;
+  }
+  .freq { display: flex; gap: 6px; }
+  .freq .opt {
+    flex: 1; text-align: center; padding: 7px; border-radius: 7px;
+    background: var(--panel); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); cursor: pointer;
+  }
+  .freq .opt.on { background: var(--accent-soft); color: #c4baff; border-color: rgba(124,108,255,.4); }
+
+  .msg-box { min-height: 70px; align-items: flex-start; }
+
+  .next-run {
+    background: linear-gradient(135deg, rgba(124,108,255,.1), rgba(124,108,255,.03));
+    border: 1px solid rgba(124,108,255,.25);
+    border-radius: 10px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .next-run .nr-ic { font-size: 22px; }
+  .next-run .nr-t { font-size: 11.5px; color: var(--text-3); }
+  .next-run .nr-v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .next-run .nr-count { margin-left: auto; font-family: var(--mono); font-size: 13px; color: #b3a8ff; background: var(--accent-soft); padding: 5px 11px; border-radius: 7px; }
+
+  .log-strip { border-top: 1px solid var(--border-soft); padding-top: 16px; }
+  .log-strip .lt { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 10px; }
+  .log-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 12px; }
+  .log-row .lts { font-family: var(--mono); color: var(--text-3); font-size: 11px; }
+  .log-row .ldot { width: 6px; height: 6px; border-radius: 50%; }
+  .ldot.g { background: var(--green); }
+  .ldot.r { background: var(--red); }
+  .log-row .lmsg { color: var(--text-2); }
+
+  .actions { display: flex; gap: 10px; margin-top: 4px; }
+  .btn {
+    padding: 9px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; border: 1px solid var(--border);
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 4px 16px var(--accent-soft); }
+  .btn.ghost { background: var(--panel); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div>
+        <div class="name">CheckMate</div>
+        <div class="ver">v0.3.1</div>
+      </div>
+    </div>
+    <div class="account">
+      <div class="ava">H</div>
+      <div class="meta">
+        <div class="who">海色</div>
+        <div class="ph">+86 138••••</div>
+      </div>
+      <div class="dot"></div>
+    </div>
+    <div class="nav-label">工作区</div>
+    <div class="nav-item active"><span class="ic">▦</span> 群组 <span class="badge">42</span></div>
+    <div class="nav-item"><span class="ic">◈</span> 机器人 <span class="badge">8</span></div>
+    <div class="nav-item"><span class="ic">◷</span> 计划表 <span class="badge">17</span></div>
+    <div class="nav-item"><span class="ic">≣</span> 运行日志</div>
+    <div class="nav-item"><span class="ic">⚙</span> 设置</div>
+    <div class="spacer"></div>
+    <div class="stat-card">
+      <div class="t">今日签到</div>
+      <div class="row"><span class="big">14</span><span class="unit">/ 17 已完成</span></div>
+    </div>
+  </aside>
+
+  <!-- LIST -->
+  <section class="list-col">
+    <div class="list-head">
+      <h2>群组</h2>
+      <div class="sub">已为 17 个会话开启自动签到</div>
+      <div class="search"><span>⌕</span> 搜索群组或机器人…</div>
+    </div>
+    <div class="list-body">
+      <div class="seg">已启用</div>
+      <div class="grp sel">
+        <div class="gava c1">📈</div>
+        <div class="gmeta">
+          <div class="gname">Crypto Daily 中文社区</div>
+          <div class="gsub"><span class="pill wait"><span class="pd"></span>08:00 待执行</span></div>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="gava c2">🎮</div>
+        <div class="gmeta">
+          <div class="gname">Web3 Gaming Guild</div>
+          <div class="gsub"><span class="pill ok"><span class="pd"></span>09:30 已签到</span></div>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="gava c3">💎</div>
+        <div class="gmeta">
+          <div class="gname">NFT Alpha Calls</div>
+          <div class="gsub"><span class="pill fail"><span class="pd"></span>昨日失败</span></div>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="gava c4">🛰️</div>
+        <div class="gmeta">
+          <div class="gname">Airdrop Hunters 空投</div>
+          <div class="gsub"><span class="pill ok"><span class="pd"></span>07:00 已签到</span></div>
+        </div>
+      </div>
+      <div class="seg">已暂停</div>
+      <div class="grp">
+        <div class="gava c5">📰</div>
+        <div class="gmeta">
+          <div class="gname">DeFi 研究院</div>
+          <div class="gsub"><span class="pill pause"><span class="pd"></span>已暂停</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="detail">
+    <div class="detail-head">
+      <div class="dava">📈</div>
+      <div class="dtitle">
+        <h1>Crypto Daily 中文社区</h1>
+        <div class="dmeta">@cryptodaily_cn · 28,401 成员</div>
+      </div>
+      <div class="toggle">启用签到 <div class="switch"></div></div>
+    </div>
+    <div class="detail-body">
+      <div class="next-run">
+        <div class="nr-ic">⏱</div>
+        <div>
+          <div class="nr-t">下次执行</div>
+          <div class="nr-v">明天 08:00</div>
+        </div>
+        <div class="nr-count">10:42:18</div>
+      </div>
+
+      <div class="field-grid">
+        <div class="field">
+          <span class="lab">签到时间</span>
+          <div class="ctrl focus"><span class="val">08:00</span><span class="chev">▾</span></div>
+        </div>
+        <div class="field">
+          <span class="lab">语言</span>
+          <div class="ctrl"><span>🇨🇳</span><span class="val">中文</span><span class="chev">▾</span></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="lab">执行频率</span>
+        <div class="freq">
+          <div class="opt on">每天</div>
+          <div class="opt">工作日</div>
+          <div class="opt">自定义</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="lab">签到内容</span>
+        <div class="ctrl msg-box"><textarea>/checkin</textarea></div>
+      </div>
+
+      <div class="field">
+        <span class="lab">随机延迟 (防风控)</span>
+        <div class="ctrl"><span class="val">± 90 秒</span><span class="chev">▾</span></div>
+      </div>
+
+      <div class="actions">
+        <div class="btn primary">保存配置</div>
+        <div class="btn ghost">立即签到一次</div>
+      </div>
+
+      <div class="log-strip">
+        <div class="lt">最近运行</div>
+        <div class="log-row"><span class="lts">06-04 08:00</span><span class="ldot g"></span><span class="lmsg">签到成功 · 已连续 23 天</span></div>
+        <div class="log-row"><span class="lts">06-03 08:00</span><span class="ldot g"></span><span class="lmsg">签到成功</span></div>
+        <div class="log-row"><span class="lts">06-02 08:01</span><span class="ldot r"></span><span class="lmsg">超时,已重试 1 次后成功</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

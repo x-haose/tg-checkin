@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>布局 3 · 数据表格视图</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+  :root{
+    --bg:#0a0a0c;--panel:#141417;--panel-2:#1b1b1f;--row:#0e0e11;--rowh:#16161a;--border:#26262b;--border-soft:#1b1b1f;
+    --text:#ededf0;--t2:#a1a1aa;--t3:#6b6b73;--accent:#7c6cff;--accent-soft:rgba(124,108,255,.14);
+    --green:#38d39f;--amber:#f5b557;--red:#f76b6b;--mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;-webkit-font-smoothing:antialiased;height:100vh;overflow:hidden}
+  .top{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--border-soft);background:#0c0c0e}
+  .top .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#a78bff);display:grid;place-items:center;font-size:15px}
+  .top .name{font-weight:700;font-size:14.5px;letter-spacing:-.02em}
+  .top .tab{padding:6px 13px;border-radius:7px;font-size:12.5px;color:var(--t2);cursor:pointer}
+  .top .tab.on{background:var(--panel);color:var(--text)}
+  .top .spacer{flex:1}
+  .top .acc{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#f0883e,#f5b557);display:grid;place-items:center;font-weight:600;color:#1a1a1a;font-size:12px}
+
+  .toolbar{display:flex;align-items:center;gap:10px;padding:12px 22px;border-bottom:1px solid var(--border-soft)}
+  .toolbar h1{font-size:15px;font-weight:600;margin-right:6px}
+  .toolbar .cnt{font-size:11.5px;color:var(--t3);font-family:var(--mono);margin-right:auto}
+  .chip{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 11px;font-size:12px;color:var(--t2);cursor:pointer}
+  .chip.act{border-color:rgba(124,108,255,.4);color:#c4baff;background:var(--accent-soft)}
+  .chip .x{color:var(--t3)}
+  .search{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 11px;font-size:12px;color:var(--t3);display:flex;align-items:center;gap:7px;width:200px}
+  .btn{padding:6px 13px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--panel);color:var(--t2)}
+  .btn.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  .tbl{height:calc(100vh - 61px - 53px);overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{position:sticky;top:0;background:#0c0c0e;text-align:left;padding:10px 14px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--t3);font-weight:600;border-bottom:1px solid var(--border);white-space:nowrap;z-index:2}
+  thead th .sort{color:var(--accent);margin-left:4px}
+  .grouphdr td{background:var(--panel-2);padding:7px 14px;font-size:11px;font-weight:600;color:var(--t2);letter-spacing:.03em;border-bottom:1px solid var(--border-soft)}
+  .grouphdr .gc{font-family:var(--mono);color:var(--t3);font-weight:400;margin-left:6px}
+  tbody td{padding:11px 14px;border-bottom:1px solid var(--border-soft);vertical-align:middle}
+  tbody tr:hover{background:var(--rowh)}
+  .ck{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--border);display:inline-block}
+  .ck.on{background:var(--accent);border-color:var(--accent);position:relative}
+  .ck.on::after{content:'✓';position:absolute;inset:0;font-size:10px;color:#fff;display:grid;place-items:center}
+  .gcell{display:flex;align-items:center;gap:10px}
+  .gcell .ga{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;flex-shrink:0}
+  .gcell .gn{font-weight:500}.gcell .gh{font-size:11px;color:var(--t3);font-family:var(--mono)}
+  .mono{font-family:var(--mono)}
+  .time{font-family:var(--mono);font-weight:500}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-family:var(--mono);padding:3px 9px;border-radius:20px}
+  .pill .pd{width:5px;height:5px;border-radius:50%;background:currentColor}
+  .pill.ok{background:rgba(56,211,159,.13);color:var(--green)}
+  .pill.wait{background:var(--accent-soft);color:#b3a8ff}
+  .pill.fail{background:rgba(247,107,107,.13);color:var(--red)}
+  .pill.pause{background:rgba(160,160,170,.1);color:var(--t2)}
+  .lang{display:inline-flex;align-items:center;gap:6px}
+  .next{color:var(--accent);font-family:var(--mono);font-size:11.5px}
+  .streak{font-family:var(--mono);color:var(--amber)}
+  .sw{width:30px;height:18px;border-radius:12px;background:var(--accent);position:relative;display:inline-block}
+  .sw::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+  .sw.off{background:var(--panel-2)}.sw.off::after{right:auto;left:2px;background:var(--t3)}
+  .dots{color:var(--t3);cursor:pointer;letter-spacing:2px}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">✦</div><div class="name">CheckMate</div>
+    <div class="tab on">群组</div><div class="tab">机器人</div><div class="tab">日志</div>
+    <div class="spacer"></div>
+    <div class="acc">H</div>
+  </div>
+  <div class="toolbar">
+    <h1>签到任务</h1><span class="cnt">17 / 50 启用</span>
+    <div class="search"><span>⌕</span> 搜索…</div>
+    <div class="chip act">状态: 全部 <span class="x">▾</span></div>
+    <div class="chip">语言 <span class="x">▾</span></div>
+    <div class="chip">⇅ 按时间排序</div>
+    <div class="chip">⊞ 分组: 状态</div>
+    <div class="btn p">+ 新建签到</div>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr>
+        <th><span class="ck"></span></th>
+        <th>群组 / 机器人</th>
+        <th>状态</th>
+        <th>签到时间 <span class="sort">↑</span></th>
+        <th>频率</th>
+        <th>语言</th>
+        <th>下次执行</th>
+        <th>连续</th>
+        <th>启用</th>
+        <th></th>
+      </tr></thead>
+      <tbody>
+        <tr class="grouphdr"><td colspan="10">● 待执行 <span class="gc">3</span></td></tr>
+        <tr>
+          <td><span class="ck on"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#2d9cdb,#56b8f0)">📈</div><div><div class="gn">Crypto Daily 中文社区</div><div class="gh">@cryptodaily_cn</div></div></div></td>
+          <td><span class="pill wait"><span class="pd"></span>待执行</span></td>
+          <td class="time">08:00</td>
+          <td>每天</td>
+          <td><span class="lang">🇨🇳 中文</span></td>
+          <td class="next">明天 +10h42m</td>
+          <td class="streak">23🔥</td>
+          <td><span class="sw"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+        <tr>
+          <td><span class="ck on"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#34495e,#5d7793)">🤖</div><div><div class="gn">DailyGM Bot</div><div class="gh">@dailygmbot</div></div></div></td>
+          <td><span class="pill wait"><span class="pd"></span>待执行</span></td>
+          <td class="time">18:00</td>
+          <td>每天</td>
+          <td><span class="lang">🇬🇧 EN</span></td>
+          <td class="next">今天 +5h42m</td>
+          <td class="streak">8🔥</td>
+          <td><span class="sw"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+        <tr class="grouphdr"><td colspan="10">● 已签到 <span class="gc">14</span></td></tr>
+        <tr>
+          <td><span class="ck on"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#9b59b6,#c084e8)">🎮</div><div><div class="gn">Web3 Gaming Guild</div><div class="gh">@web3guild</div></div></div></td>
+          <td><span class="pill ok"><span class="pd"></span>已签到</span></td>
+          <td class="time">09:30</td>
+          <td>每天</td>
+          <td><span class="lang">🇨🇳 中文</span></td>
+          <td class="next">明天 09:30</td>
+          <td class="streak">15🔥</td>
+          <td><span class="sw"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+        <tr>
+          <td><span class="ck on"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#e67e22,#f5b557)">🛰️</div><div><div class="gn">Airdrop Hunters 空投</div><div class="gh">@airdrophunt</div></div></div></td>
+          <td><span class="pill ok"><span class="pd"></span>已签到</span></td>
+          <td class="time">07:00</td>
+          <td>工作日</td>
+          <td><span class="lang">🇬🇧 EN</span></td>
+          <td class="next">明天 07:00</td>
+          <td class="streak">42🔥</td>
+          <td><span class="sw"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+        <tr class="grouphdr"><td colspan="10">● 需处理 <span class="gc">1</span></td></tr>
+        <tr>
+          <td><span class="ck on"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#27ae8f,#3fd6a8)">💎</div><div><div class="gn">NFT Alpha Calls</div><div class="gh">@nftalpha</div></div></div></td>
+          <td><span class="pill fail"><span class="pd"></span>失败 2/3</span></td>
+          <td class="time">12:00</td>
+          <td>每天</td>
+          <td><span class="lang">🇬🇧 EN</span></td>
+          <td class="next">重试中…</td>
+          <td class="streak">0</td>
+          <td><span class="sw"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+        <tr class="grouphdr"><td colspan="10">● 已暂停 <span class="gc">1</span></td></tr>
+        <tr style="opacity:.55">
+          <td><span class="ck"></span></td>
+          <td><div class="gcell"><div class="ga" style="background:linear-gradient(135deg,#7f8c9b,#9fb0bd)">📰</div><div><div class="gn">DeFi 研究院</div><div class="gh">@defiresearch</div></div></div></td>
+          <td><span class="pill pause"><span class="pd"></span>已暂停</span></td>
+          <td class="time">10:00</td>
+          <td>每天</td>
+          <td><span class="lang">🇨🇳 中文</span></td>
+          <td class="next">—</td>
+          <td class="streak">—</td>
+          <td><span class="sw off"></span></td>
+          <td><span class="dots">···</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

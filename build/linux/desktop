@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=CheckMate
+Comment=Telegram 群组/机器人定时自动签到
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/checkmate %u
+Terminal=false
+Type=Application
+Icon=checkmate
+Categories=Utility;
+StartupWMClass=checkmate
+
+ 

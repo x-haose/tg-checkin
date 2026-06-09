@@ -1,0 +1,42 @@
+-- name: ListTasks :many
+SELECT * FROM tasks ORDER BY rowid;
+
+-- name: GetTask :one
+SELECT * FROM tasks WHERE id = ?;
+
+-- name: UpsertTask :exec
+INSERT INTO tasks (
+    id, peer_id, title, username, kind, members, status, time, frequency,
+    weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at,
+    topic_id, topic_title, last_run_date, verify, success_words, last_success_date
+) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+)
+ON CONFLICT(id) DO UPDATE SET
+    peer_id           = excluded.peer_id,
+    title             = excluded.title,
+    username          = excluded.username,
+    kind              = excluded.kind,
+    members           = excluded.members,
+    status            = excluded.status,
+    time              = excluded.time,
+    frequency         = excluded.frequency,
+    weekdays          = excluded.weekdays,
+    lang_code         = excluded.lang_code,
+    message           = excluded.message,
+    jitter_seconds    = excluded.jitter_seconds,
+    streak            = excluded.streak,
+    enabled           = excluded.enabled,
+    next_run_at       = excluded.next_run_at,
+    topic_id          = excluded.topic_id,
+    topic_title       = excluded.topic_title,
+    last_run_date     = excluded.last_run_date,
+    verify            = excluded.verify,
+    success_words     = excluded.success_words,
+    last_success_date = excluded.last_success_date;
+
+-- name: DeleteTask :exec
+DELETE FROM tasks WHERE id = ?;
+
+-- name: CountTasks :one
+SELECT COUNT(*) FROM tasks;

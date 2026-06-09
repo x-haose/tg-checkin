@@ -1,0 +1,12 @@
+version: "2"
+sql:
+  - engine: "sqlite"
+    # schema 指向唯一的 schema.sql (同一份文件也被应用启动时执行建表)。
+    schema: "internal/infra/storage/schema.sql"
+    queries: "internal/infra/storage/queries"
+    gen:
+      go:
+        package: "sqlitedb"
+        out: "internal/infra/storage/sqlitedb"
+        emit_empty_slices: true
+        emit_interface: true

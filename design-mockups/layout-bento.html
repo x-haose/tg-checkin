@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>布局 1 · Bento 概览仪表盘</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+  :root{
+    --bg:#0a0a0c;--panel:#141417;--panel-2:#1b1b1f;--border:#26262b;--border-soft:#1d1d21;
+    --text:#ededf0;--t2:#a1a1aa;--t3:#6b6b73;--accent:#7c6cff;--accent-soft:rgba(124,108,255,.14);
+    --green:#38d39f;--amber:#f5b557;--red:#f76b6b;--mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;-webkit-font-smoothing:antialiased;height:100vh;overflow:hidden}
+  .top{display:flex;align-items:center;gap:16px;padding:16px 26px;border-bottom:1px solid var(--border-soft);background:#0c0c0e}
+  .top .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#a78bff);display:grid;place-items:center;font-size:16px}
+  .top .name{font-weight:700;letter-spacing:-.02em;font-size:15px}
+  .top .crumb{color:var(--t3);font-size:12.5px}
+  .top .crumb b{color:var(--t2);font-weight:500}
+  .top .spacer{flex:1}
+  .top .today{font-family:var(--mono);font-size:12px;color:var(--t3)}
+  .top .acc{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);padding:6px 11px 6px 7px;border-radius:20px}
+  .top .acc .av{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#f0883e,#f5b557);display:grid;place-items:center;font-weight:600;color:#1a1a1a;font-size:12px}
+  .top .acc .nm{font-size:12.5px;font-weight:500}
+
+  .wrap{padding:22px 26px;height:calc(100vh - 63px);overflow-y:auto}
+  .h1{font-size:22px;font-weight:700;letter-spacing:-.03em;margin-bottom:3px}
+  .sub{color:var(--t3);font-size:12.5px;margin-bottom:20px}
+
+  .bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:130px;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--border-soft);border-radius:16px;padding:18px;position:relative;overflow:hidden}
+  .card .ct{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--t3);font-weight:600;display:flex;align-items:center;gap:7px}
+
+  /* hero next-run 2x2 */
+  .hero{grid-column:span 2;grid-row:span 2;background:linear-gradient(150deg,rgba(124,108,255,.16),rgba(124,108,255,.02) 60%),var(--panel);border-color:rgba(124,108,255,.28);display:flex;flex-direction:column}
+  .hero .grp{display:flex;align-items:center;gap:11px;margin-top:14px}
+  .hero .grp .ga{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#2d9cdb,#56b8f0);display:grid;place-items:center;font-size:19px}
+  .hero .grp .gn{font-weight:600;font-size:15px}
+  .hero .grp .gm{color:var(--t3);font-size:11.5px;font-family:var(--mono)}
+  .hero .count{font-family:var(--mono);font-size:54px;font-weight:600;letter-spacing:-.03em;margin:auto 0 4px;line-height:1}
+  .hero .when{color:var(--t2);font-size:13px;margin-bottom:14px}
+  .hero .acts{display:flex;gap:9px;margin-top:auto}
+  .btn{padding:8px 15px;border-radius:9px;font-size:12.5px;font-weight:500;border:1px solid var(--border);cursor:pointer}
+  .btn.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.g{background:var(--panel-2);color:var(--t2)}
+
+  /* stat tiles */
+  .stat .big{font-family:var(--mono);font-size:32px;font-weight:600;letter-spacing:-.02em;margin-top:14px}
+  .stat .lab{color:var(--t3);font-size:12px;margin-top:2px}
+  .stat .delta{position:absolute;top:18px;right:18px;font-size:11px;font-family:var(--mono)}
+  .delta.up{color:var(--green)}.delta.dn{color:var(--red)}
+
+  /* timeline strip wide */
+  .strip{grid-column:span 2}
+  .tl{position:relative;margin-top:26px;height:46px}
+  .tl .axis{position:absolute;left:0;right:0;top:18px;height:2px;background:var(--border)}
+  .tl .tick{position:absolute;top:8px;display:flex;flex-direction:column;align-items:center;gap:9px;transform:translateX(-50%)}
+  .tl .tick .d{width:12px;height:12px;border-radius:50%;border:2px solid var(--bg)}
+  .tl .tick .t{font-family:var(--mono);font-size:10px;color:var(--t3)}
+  .d.g{background:var(--green)}.d.a{background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}.d.r{background:var(--red)}.d.idle{background:var(--panel-2);border-color:var(--border)!important}
+
+  /* status bars */
+  .br{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+  .br .row{display:flex;align-items:center;gap:9px;font-size:12px}
+  .br .row .k{width:46px;color:var(--t2)}
+  .br .row .track{flex:1;height:7px;border-radius:4px;background:var(--panel-2);overflow:hidden}
+  .br .row .track i{display:block;height:100%}
+  .br .row .v{font-family:var(--mono);font-size:11px;color:var(--t3);width:20px;text-align:right}
+
+  /* upcoming list */
+  .up{grid-column:span 2}
+  .up .it{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px}
+  .up .it:last-child{border-bottom:none}
+  .up .it .ti{font-family:var(--mono);font-size:11.5px;color:var(--accent);width:46px}
+  .up .it .ga{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px}
+  .up .it .nm{flex:1}
+  .up .it .pill{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:12px;background:var(--accent-soft);color:#b3a8ff}
+
+  /* heatmap */
+  .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:16px}
+  .heat .c{aspect-ratio:1;border-radius:4px;background:var(--panel-2)}
+  .heat .c.l1{background:rgba(56,211,159,.25)}.heat .c.l2{background:rgba(56,211,159,.5)}.heat .c.l3{background:rgba(56,211,159,.8)}
+  .heat .c.miss{background:rgba(247,107,107,.4)}
+  .legend{display:flex;align-items:center;gap:6px;margin-top:11px;font-size:10.5px;color:var(--t3)}
+  .legend .c{width:11px;height:11px;border-radius:3px}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">✦</div><div class="name">CheckMate</div>
+    <div class="crumb">概览 / <b>仪表盘</b></div>
+    <div class="spacer"></div>
+    <div class="today">2026-06-04 周四</div>
+    <div class="acc"><div class="av">H</div><div class="nm">海色</div></div>
+  </div>
+  <div class="wrap">
+    <div class="h1">早上好,海色 👋</div>
+    <div class="sub">今天有 17 个签到任务,已完成 14 个 · 3 个待执行 · 1 个需处理</div>
+    <div class="bento">
+      <!-- hero -->
+      <div class="card hero">
+        <div class="ct">⏱ 下一个签到</div>
+        <div class="grp"><div class="ga">📈</div><div><div class="gn">Crypto Daily 中文社区</div><div class="gm">@cryptodaily_cn · /checkin</div></div></div>
+        <div class="count">10:42:18</div>
+        <div class="when">明天 08:00 执行 · 语言 中文 🇨🇳</div>
+        <div class="acts"><div class="btn p">立即签到</div><div class="btn g">编辑计划</div><div class="btn g">暂停</div></div>
+      </div>
+      <!-- stat -->
+      <div class="card stat"><div class="ct">✓ 今日已签</div><div class="delta up">▲ 3</div><div class="big">14<span style="font-size:18px;color:var(--t3)">/17</span></div><div class="lab">完成率 82%</div></div>
+      <div class="card stat"><div class="ct">🔥 最长连续</div><div class="big">23</div><div class="lab">Crypto Daily · 天</div></div>
+      <!-- status bars -->
+      <div class="card">
+        <div class="ct">▦ 状态分布</div>
+        <div class="br">
+          <div class="row"><span class="k">已签到</span><div class="track"><i style="width:82%;background:var(--green)"></i></div><span class="v">14</span></div>
+          <div class="row"><span class="k">待执行</span><div class="track"><i style="width:18%;background:var(--accent)"></i></div><span class="v">3</span></div>
+          <div class="row"><span class="k">失败</span><div class="track"><i style="width:6%;background:var(--red)"></i></div><span class="v">1</span></div>
+        </div>
+      </div>
+      <div class="card stat"><div class="ct">⚠ 需处理</div><div class="delta dn">!</div><div class="big" style="color:var(--red)">1</div><div class="lab">NFT Alpha 昨日失败</div></div>
+      <!-- timeline strip -->
+      <div class="card strip">
+        <div class="ct">◷ 今日时间线</div>
+        <div class="tl">
+          <div class="axis"></div>
+          <div class="tick" style="left:6%"><span class="d g"></span><span class="t">07:00</span></div>
+          <div class="tick" style="left:24%"><span class="d a"></span><span class="t">08:00</span></div>
+          <div class="tick" style="left:42%"><span class="d g"></span><span class="t">09:30</span></div>
+          <div class="tick" style="left:60%"><span class="d r"></span><span class="t">12:00</span></div>
+          <div class="tick" style="left:78%"><span class="d idle"></span><span class="t">18:00</span></div>
+          <div class="tick" style="left:94%"><span class="d idle"></span><span class="t">22:00</span></div>
+        </div>
+      </div>
+      <!-- upcoming -->
+      <div class="card up">
+        <div class="ct">→ 即将执行</div>
+        <div class="it"><span class="ti">08:00</span><span class="ga" style="background:linear-gradient(135deg,#2d9cdb,#56b8f0)">📈</span><span class="nm">Crypto Daily 中文社区</span><span class="pill">10h 42m</span></div>
+        <div class="it"><span class="ti">12:00</span><span class="ga" style="background:linear-gradient(135deg,#9b59b6,#c084e8)">🎮</span><span class="nm">Web3 Gaming Guild</span><span class="pill">14h 42m</span></div>
+        <div class="it"><span class="ti">18:00</span><span class="ga" style="background:linear-gradient(135deg,#27ae8f,#3fd6a8)">💎</span><span class="nm">NFT Alpha Calls</span><span class="pill">20h 42m</span></div>
+      </div>
+      <!-- heatmap -->
+      <div class="card">
+        <div class="ct">▣ 近 7 周成功率</div>
+        <div class="heat">
+          <div class="c l3"></div><div class="c l3"></div><div class="c l2"></div><div class="c l3"></div><div class="c miss"></div><div class="c l2"></div><div class="c l3"></div>
+          <div class="c l2"></div><div class="c l3"></div><div class="c l3"></div><div class="c l1"></div><div class="c l3"></div><div class="c l2"></div><div class="c l3"></div>
+        </div>
+        <div class="legend">少 <span class="c" style="background:var(--panel-2)"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span> 多</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

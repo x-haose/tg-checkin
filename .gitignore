@@ -1,0 +1,66 @@
+# ─────────────────────────────────────────────
+# 操作系统
+# ─────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# ─────────────────────────────────────────────
+# 编辑器 / IDE
+# ─────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*~
+
+# ─────────────────────────────────────────────
+# Task runner
+# ─────────────────────────────────────────────
+.task/
+
+# ─────────────────────────────────────────────
+# Go —— 编译产物 / 测试二进制
+# ─────────────────────────────────────────────
+/avtest
+/checkmate
+*.test
+*.out
+coverage.*
+
+# ─────────────────────────────────────────────
+# Wails —— 构建产物（保留 build/ 下的平台配置与图标）
+# ─────────────────────────────────────────────
+/bin/
+build/bin/
+build/*/build/
+build/linux/appimage/build/
+build/windows/nsis/*.exe
+build/windows/nsis/*.tmp
+
+# ─────────────────────────────────────────────
+# 前端
+# ─────────────────────────────────────────────
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/dist/
+frontend/build/
+# Wails 生成的强类型 bindings —— 用 `wails3 generate bindings` 重新生成
+frontend/bindings/
+
+# ─────────────────────────────────────────────
+# 运行时数据 / 敏感文件
+# 正常落在 ~/Library/Application Support/CheckMate，不应进仓库；
+# 此处为防御性忽略，避免测试或软链时误提交登录态/凭据。
+# ─────────────────────────────────────────────
+*.db
+*.db-shm
+*.db-wal
+session.json
+apicreds.json
+proxy.json
+peers.json
+dialogs.json
+avatars.json
+avatars/
+*.log
