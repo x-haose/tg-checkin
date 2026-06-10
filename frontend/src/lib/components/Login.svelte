@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import ConnectionSettings from "$lib/components/ConnectionSettings.svelte";
+  import { t } from "$lib/i18n.svelte";
   import { Phone, KeyRound, ShieldCheck, Loader2, ArrowLeft, Globe } from "@lucide/svelte";
 
   let showProxy = $state(false);
@@ -15,11 +16,11 @@
   let loading = $state(false);
   let err = $state<string | null>(null);
 
-  const steps = [
-    { key: "logged_out", label: "手机号", icon: Phone },
-    { key: "need_code", label: "验证码", icon: KeyRound },
-    { key: "need_password", label: "两步验证", icon: ShieldCheck },
-  ];
+  const steps = $derived([
+    { key: "logged_out", label: t("login.stepPhone"), icon: Phone },
+    { key: "need_code", label: t("login.stepCode"), icon: KeyRound },
+    { key: "need_password", label: t("login.step2fa"), icon: ShieldCheck },
+  ]);
   const stepIndex = $derived(Math.max(0, steps.findIndex((s) => s.key === stage)));
 
   function errMsg(e: unknown): string {
@@ -58,8 +59,8 @@
     <!-- 品牌 -->
     <div class="mb-6 flex flex-col items-center text-center">
       <div class="mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary to-violet-400 text-xl shadow-lg shadow-primary/30">✦</div>
-      <h1 class="text-lg font-bold tracking-tight">登录 CheckMate</h1>
-      <p class="mt-1 text-[12.5px] text-muted-foreground">连接你的 Telegram 账号以管理定时签到</p>
+      <h1 class="text-lg font-bold tracking-tight">{t("login.title")}</h1>
+      <p class="mt-1 text-[12.5px] text-muted-foreground">{t("login.subtitle")}</p>
     </div>
 
     <!-- 步骤指示 -->
@@ -83,7 +84,7 @@
 
     {#if stage === "logged_out"}
       <div class="flex flex-col gap-3">
-        <label class="text-[12px] font-medium text-muted-foreground" for="phone">手机号</label>
+        <label class="text-[12px] font-medium text-muted-foreground" for="phone">{t("login.phoneLabel")}</label>
         <Input
           id="phone"
           bind:value={phone}
@@ -94,46 +95,46 @@
         />
         <Button class="mt-1 w-full" disabled={loading || phone.trim().length < 6} onclick={start}>
           {#if loading}<Loader2 class="size-4 animate-spin" />{/if}
-          发送验证码
+          {t("login.sendCode")}
         </Button>
       </div>
     {:else if stage === "need_code"}
       <div class="flex flex-col gap-3">
         <label class="text-[12px] font-medium text-muted-foreground" for="code">
-          验证码 <span class="font-mono text-foreground/70">已发送至 {app.account?.phone}</span>
+          {t("login.codeLabel")} <span class="font-mono text-foreground/70">{t("login.codeSentTo", { phone: app.account?.phone ?? "" })}</span>
         </label>
         <Input
           id="code"
           bind:value={code}
-          placeholder="5 位验证码"
+          placeholder={t("login.codePlaceholder")}
           autocomplete="one-time-code"
           class="text-center font-mono text-lg tracking-[0.4em]"
           onkeydown={(e) => onEnter(e, verify)}
         />
         <Button class="mt-1 w-full" disabled={loading || code.trim().length < 4} onclick={verify}>
           {#if loading}<Loader2 class="size-4 animate-spin" />{/if}
-          登录
+          {t("login.signIn")}
         </Button>
         <button class="mt-1 flex items-center justify-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" onclick={reset}>
-          <ArrowLeft class="size-3.5" /> 换个号码
+          <ArrowLeft class="size-3.5" /> {t("login.changeNumber")}
         </button>
       </div>
     {:else if stage === "need_password"}
       <div class="flex flex-col gap-3">
-        <label class="text-[12px] font-medium text-muted-foreground" for="pw">两步验证密码</label>
+        <label class="text-[12px] font-medium text-muted-foreground" for="pw">{t("login.passwordLabel")}</label>
         <Input
           id="pw"
           type="password"
           bind:value={password}
-          placeholder="你的 2FA 密码"
+          placeholder={t("login.passwordPlaceholder")}
           onkeydown={(e) => onEnter(e, twofa)}
         />
         <Button class="mt-1 w-full" disabled={loading || password.length < 1} onclick={twofa}>
           {#if loading}<Loader2 class="size-4 animate-spin" />{/if}
-          验证
+          {t("login.verify")}
         </Button>
         <button class="mt-1 flex items-center justify-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" onclick={reset}>
-          <ArrowLeft class="size-3.5" /> 重新开始
+          <ArrowLeft class="size-3.5" /> {t("login.restart")}
         </button>
       </div>
     {/if}
@@ -143,7 +144,7 @@
     {/if}
 
     <p class="mt-6 text-center text-[11px] text-muted-foreground/70">
-      验证码由 Telegram 官方下发, CheckMate 不会保存你的密码
+      {t("login.disclaimer")}
     </p>
     </div>
 
@@ -153,7 +154,7 @@
       class="flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
     >
       <Globe class="size-3.5" />
-      {showProxy ? "隐藏连接设置" : "连不上 Telegram? 设置代理 / API 凭据"}
+      {showProxy ? t("login.hideConn") : t("login.showConn")}
     </button>
     {#if showProxy}
       <div class="rounded-2xl border border-border bg-card/70 p-5 shadow-2xl backdrop-blur-xl">

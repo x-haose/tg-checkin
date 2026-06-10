@@ -3,6 +3,7 @@
   import { recentLogs, type LogEntry } from "$lib/api";
   import { emojiOf, tintOf, EVENT_META, type RunEventKind } from "$lib/view";
   import { errMsg } from "$lib/toast.svelte";
+  import { t, type MsgKey } from "$lib/i18n.svelte";
   import { Events } from "@wailsio/runtime";
   import { ScrollText, RefreshCw, XCircle, CornerDownRight } from "@lucide/svelte";
 
@@ -59,6 +60,7 @@
   );
 
   // 按本地日期分组 (最近在前; visible 已按 at 降序)。
+  // dayLabel 走 t(), $derived 跟踪语言切换自动重算。
   const groups = $derived.by(() => {
     const map = new Map<string, LogEntry[]>();
     for (const l of visible) {
@@ -77,9 +79,15 @@
     const that = new Date(d);
     that.setHours(0, 0, 0, 0);
     const diff = Math.round((start.getTime() - that.getTime()) / 86_400_000);
-    if (diff === 0) return "今天";
-    if (diff === 1) return "昨天";
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    if (diff === 0) return t("date.today");
+    if (diff === 1) return t("date.yesterday");
+    return t("date.fullDate", {
+      y: d.getFullYear(),
+      m: d.getMonth() + 1,
+      d: d.getDate(),
+      mm: String(d.getMonth() + 1).padStart(2, "0"),
+      dd: String(d.getDate()).padStart(2, "0"),
+    });
   }
 
   function clock(at: number): string {
@@ -87,19 +95,19 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
   }
 
-  const FILTERS: { key: Filter; label: string }[] = [
-    { key: "all", label: "全部" },
-    { key: "success", label: "成功" },
-    { key: "pending", label: "未确认" },
-    { key: "failed", label: "失败" },
+  const FILTERS: { key: Filter; label: MsgKey }[] = [
+    { key: "all", label: "common.all" },
+    { key: "success", label: "logs.filterSuccess" },
+    { key: "pending", label: "logs.filterPending" },
+    { key: "failed", label: "logs.filterFailed" },
   ];
 </script>
 
 <div class="flex h-full flex-col">
   <!-- 工具栏 -->
   <div class="flex items-center gap-2.5 border-b border-border px-5 py-3">
-    <h1 class="mr-1.5 text-[15px] font-semibold">运行日志</h1>
-    <span class="mr-auto font-mono text-[11.5px] text-muted-foreground">最近 {logs.length} 条</span>
+    <h1 class="mr-1.5 text-[15px] font-semibold">{t("logs.title")}</h1>
+    <span class="mr-auto font-mono text-[11.5px] text-muted-foreground">{t("logs.recentCount", { n: logs.length })}</span>
 
     <div class="flex gap-1 rounded-lg border border-border bg-card p-0.5">
       {#each FILTERS as f (f.key)}
@@ -108,7 +116,7 @@
           class="rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors
             {filter === f.key ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'}"
         >
-          {f.label}
+          {t(f.label)}
           <span class="ml-1 font-mono text-[10.5px] text-muted-foreground/70">{counts[f.key]}</span>
         </button>
       {/each}
@@ -116,7 +124,7 @@
     <button
       onclick={load}
       disabled={loading}
-      title="刷新"
+      title={t("common.refresh")}
       class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
     >
       <RefreshCw class="size-3.5 {loading ? 'animate-spin' : ''}" />
@@ -133,9 +141,9 @@
       <div class="grid h-full place-items-center text-center">
         <div>
           <XCircle class="mx-auto size-9 text-destructive/70" />
-          <p class="mt-3 text-[13px] text-foreground">加载日志失败</p>
+          <p class="mt-3 text-[13px] text-foreground">{t("logs.loadFailed")}</p>
           <p class="mt-1 text-[12px] text-muted-foreground">{loadErr}</p>
-          <button class="mt-3 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px] hover:bg-accent" onclick={load}>重试</button>
+          <button class="mt-3 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px] hover:bg-accent" onclick={load}>{t("common.retry")}</button>
         </div>
       </div>
     {:else if visible.length === 0}
@@ -143,9 +151,9 @@
         <div>
           <ScrollText class="mx-auto size-10 text-muted-foreground/40" />
           <h2 class="mt-3 text-[14px] font-semibold">
-            {filter === "all" ? "还没有运行记录" : `没有${FILTERS.find((f) => f.key === filter)?.label}记录`}
+            {filter === "all" ? t("logs.emptyAll") : t("logs.emptyFiltered", { label: t(FILTERS.find((f) => f.key === filter)?.label ?? "common.all") })}
           </h2>
-          <p class="mt-1 text-[12.5px] text-muted-foreground">每次自动或手动签到都会记录在这里</p>
+          <p class="mt-1 text-[12.5px] text-muted-foreground">{t("logs.emptyHint")}</p>
         </div>
       </div>
     {:else}
@@ -165,8 +173,8 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
-                  <span class="truncate text-[12.5px] font-medium">{l.title || "(已删除的任务)"}</span>
-                  <span class="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium {meta(l).cls}">{meta(l).label}</span>
+                  <span class="truncate text-[12.5px] font-medium">{l.title || t("logs.deletedTask")}</span>
+                  <span class="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium {meta(l).cls}">{t(meta(l).label)}</span>
                   {#if l.message}
                     <span class="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">{l.message}</span>
                   {/if}

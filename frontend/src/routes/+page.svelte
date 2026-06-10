@@ -5,8 +5,9 @@
   import Avatar from "$lib/components/Avatar.svelte";
   import { app } from "$lib/store.svelte";
   import { runNow, setEnabled } from "$lib/api";
-  import { runNowToast } from "$lib/view";
+  import { runNowToast, formatNextRun } from "$lib/view";
   import { toast, errMsg } from "$lib/toast.svelte";
+  import { t, i18n } from "$lib/i18n.svelte";
   import { Clock, TrendingUp, Flame, TriangleAlert, ArrowRight } from "@lucide/svelte";
 
   let editing = $state(false);
@@ -15,15 +16,15 @@
   // 即将执行: 启用且今日未完成, 按后端权威 nextRunAt 升序 (最近的在最前)。
   const upcoming = $derived(
     tasks
-      .filter((t) => t.enabled && t.status !== "done" && t.nextRunAt > 0)
+      .filter((task) => task.enabled && task.status !== "done" && task.nextRunAt > 0)
       .sort((a, b) => a.nextRunAt - b.nextRunAt)
       .slice(0, 3),
   );
   // 下一个签到: 即将执行里最近的一个; 没有则任取启用任务兜底。
-  const next = $derived(upcoming[0] ?? tasks.find((t) => t.enabled) ?? tasks[0]);
-  const failedCount = $derived(tasks.filter((t) => t.status === "failed").length);
-  const failedTask = $derived(tasks.find((t) => t.status === "failed"));
-  const waitingCount = $derived(tasks.filter((t) => t.enabled && t.status === "waiting").length);
+  const next = $derived(upcoming[0] ?? tasks.find((task) => task.enabled) ?? tasks[0]);
+  const failedCount = $derived(tasks.filter((task) => task.status === "failed").length);
+  const failedTask = $derived(tasks.find((task) => task.status === "failed"));
+  const waitingCount = $derived(tasks.filter((task) => task.enabled && task.status === "waiting").length);
   const topStreakTask = $derived(
     tasks.reduce<(typeof tasks)[number] | undefined>((a, b) => (!a || b.streak > a.streak ? b : a), undefined),
   );
@@ -34,10 +35,10 @@
   // 今日时间线: 由启用任务按时间排布
   const timeline = $derived(
     [...tasks]
-      .filter((t) => t.enabled)
+      .filter((task) => task.enabled)
       .sort((a, b) => a.time.localeCompare(b.time))
       .slice(0, 6)
-      .map((t) => ({ t: t.time, s: t.status })),
+      .map((task) => ({ t: task.time, s: task.status })),
   );
   const dotCls: Record<string, string> = {
     done: "bg-[var(--success)]",
@@ -61,7 +62,8 @@
     s %= 3600;
     const mm = String(Math.floor(s / 60)).padStart(2, "0");
     const ss = String(s % 60).padStart(2, "0");
-    countdown = days > 0 ? `${days}天 ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+    const clock = `${hh}:${mm}:${ss}`;
+    countdown = days > 0 ? t("dash.countdownDays", { days, clock }) : clock;
   }
   onMount(() => {
     tick();
@@ -69,16 +71,28 @@
     return () => clearInterval(id);
   });
 
-  const today = new Date().toLocaleDateString("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "long",
-  });
+  const today = $derived(
+    new Date().toLocaleDateString(i18n.lang === "zh" ? "zh-CN" : "en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "long",
+    }),
+  );
 
   // 按当前时段 + 真实账号名问候
   const hour = new Date().getHours();
-  const greeting = hour < 6 ? "凌晨好" : hour < 12 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
+  const greeting = $derived(
+    hour < 6
+      ? t("dash.greetingDawn")
+      : hour < 12
+        ? t("dash.greetingMorning")
+        : hour < 14
+          ? t("dash.greetingNoon")
+          : hour < 18
+            ? t("dash.greetingAfternoon")
+            : t("dash.greetingEvening"),
+  );
   const displayName = $derived(app.account?.displayName ?? "");
 
   let checkingIn = $state(false);
@@ -94,7 +108,7 @@
       const r = runNowToast(log.kind, log.ok, log.err, target.name);
       toast[r.tone](r.text);
     } catch (e) {
-      toast.error(`签到出错: ${errMsg(e)}`);
+      toast.error(t("dash.checkinError", { msg: errMsg(e) }));
     } finally {
       checkingIn = false;
     }
@@ -105,9 +119,9 @@
     try {
       await setEnabled(target.id, false);
       await app.refresh();
-      toast.success(`已暂停「${target.name}」`);
+      toast.success(t("dash.pausedTask", { name: target.name }));
     } catch (e) {
-      toast.error(`暂停失败: ${errMsg(e)}`);
+      toast.error(t("dash.pauseFailed", { msg: errMsg(e) }));
     }
   }
 
@@ -142,7 +156,7 @@
     <div>
       <h1 class="text-[22px] font-bold tracking-tight">{greeting}{displayName ? "," + displayName : ""} 👋</h1>
       <p class="mt-1 text-[12.5px] text-muted-foreground">
-        今天有 {total} 个签到任务,已完成 {done} 个 · {waitingCount} 个待执行 · {failedCount} 个需处理
+        {t("dash.summary", { total, done, waiting: waitingCount, failed: failedCount })}
       </p>
     </div>
     <div class="font-mono text-[12px] text-muted-foreground">{today}</div>
@@ -152,7 +166,7 @@
     <!-- Hero: 下一个签到 -->
     <div class="col-span-2 row-span-2 flex flex-col rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card to-card p-5">
       <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <Clock class="size-3.5" /> 下一个签到
+        <Clock class="size-3.5" /> {t("dash.nextCheckin")}
       </div>
       {#if next}
         <div class="mt-3.5 flex items-center gap-3">
@@ -163,15 +177,17 @@
           </div>
         </div>
         <div class="mt-auto font-mono text-[54px] font-semibold leading-none tracking-tight tabular">{countdown}</div>
-        <div class="mb-3.5 mt-1 text-[13px] text-muted-foreground">{next.nextRun} 执行 · 语言 {next.langLabel} {next.langFlag}</div>
+        <div class="mb-3.5 mt-1 text-[13px] text-muted-foreground">
+          {t("dash.runsAt", { when: formatNextRun(next.nextRunAt, next.status), lang: `${next.langLabel} ${next.langFlag}` })}
+        </div>
         <div class="flex gap-2.5">
-          <Button size="sm" disabled={nextRunning} onclick={checkinNow}>{nextRunning ? "签到中…" : "立即签到"}</Button>
-          <Button size="sm" variant="secondary" onclick={() => (editing = true)}>编辑计划</Button>
-          <Button size="sm" variant="ghost" onclick={pauseNext}>暂停</Button>
+          <Button size="sm" disabled={nextRunning} onclick={checkinNow}>{nextRunning ? t("dash.checkingIn") : t("dash.checkinNow")}</Button>
+          <Button size="sm" variant="secondary" onclick={() => (editing = true)}>{t("dash.editPlan")}</Button>
+          <Button size="sm" variant="ghost" onclick={pauseNext}>{t("dash.pause")}</Button>
         </div>
       {:else}
         <div class="mt-auto mb-auto text-center text-[13px] text-muted-foreground">
-          {app.loaded ? "还没有签到任务,去「签到任务」新建一个吧" : "加载中…"}
+          {app.loaded ? t("dash.emptyTasks") : t("common.loading")}
         </div>
       {/if}
     </div>
@@ -179,26 +195,26 @@
     <!-- 今日已签 -->
     <div class="relative rounded-2xl border border-border bg-card p-[18px]">
       <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <TrendingUp class="size-3.5" /> 今日已签
+        <TrendingUp class="size-3.5" /> {t("dash.todayDone")}
       </div>
       <div class="mt-3.5 font-mono text-[32px] font-semibold tracking-tight">{done}<span class="text-[18px] text-muted-foreground">/{total}</span></div>
-      <div class="mt-0.5 text-[12px] text-muted-foreground">完成率 {pct}%</div>
+      <div class="mt-0.5 text-[12px] text-muted-foreground">{t("dash.completionRate", { pct })}</div>
     </div>
 
     <!-- 最长连续 -->
     <div class="rounded-2xl border border-border bg-card p-[18px]">
       <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <Flame class="size-3.5" /> 最长连续
+        <Flame class="size-3.5" /> {t("dash.topStreak")}
       </div>
       <div class="mt-3.5 font-mono text-[32px] font-semibold tracking-tight">{topStreakTask?.streak ?? 0}</div>
-      <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{topStreakTask?.name ?? "—"} · 天</div>
+      <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{topStreakTask?.name ?? "—"} · {t("dash.daysUnit")}</div>
     </div>
 
     <!-- 状态分布 -->
     <div class="rounded-2xl border border-border bg-card p-[18px]">
-      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">状态分布</div>
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dash.statusDist")}</div>
       <div class="mt-4 flex flex-col gap-2">
-        {#each [["已签到", done, "bg-[var(--success)]"], ["待执行", waitingCount, "bg-primary"], ["失败", failedCount, "bg-destructive"]] as [k, v, c]}
+        {#each [[t("status.done"), done, "bg-[var(--success)]"], [t("status.waiting"), waitingCount, "bg-primary"], [t("status.failed"), failedCount, "bg-destructive"]] as [k, v, c] (k)}
           <div class="flex items-center gap-2 text-[12px]">
             <span class="w-11 text-muted-foreground">{k}</span>
             <div class="h-1.5 flex-1 overflow-hidden rounded bg-secondary">
@@ -213,15 +229,15 @@
     <!-- 需处理 -->
     <div class="relative rounded-2xl border border-border bg-card p-[18px]">
       <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <TriangleAlert class="size-3.5" /> 需处理
+        <TriangleAlert class="size-3.5" /> {t("dash.needsAttention")}
       </div>
       <div class="mt-3.5 font-mono text-[32px] font-semibold tracking-tight {failedCount ? 'text-destructive' : ''}">{failedCount}</div>
-      <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{failedTask ? failedTask.name + " 签到失败" : "一切正常"}</div>
+      <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{failedTask ? t("dash.taskFailed", { name: failedTask.name }) : t("dash.allGood")}</div>
     </div>
 
     <!-- 今日时间线 -->
     <div class="col-span-2 rounded-2xl border border-border bg-card p-[18px]">
-      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">今日时间线</div>
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dash.timeline")}</div>
       <div class="relative mt-8 h-7">
         <div class="absolute inset-x-0 top-1.5 h-0.5 bg-border"></div>
         {#each timeline as p, i (i)}
@@ -236,15 +252,15 @@
     <!-- 即将执行 -->
     <div class="col-span-2 rounded-2xl border border-border bg-card p-[18px]">
       <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <ArrowRight class="size-3.5" /> 即将执行
+        <ArrowRight class="size-3.5" /> {t("dash.upcoming")}
       </div>
       <div class="mt-1.5">
-        {#each upcoming as t (t.id)}
+        {#each upcoming as task (task.id)}
           <div class="flex items-center gap-2.5 border-b border-border/60 py-2 text-[12.5px] last:border-0">
-            <span class="w-11 font-mono text-[11.5px] text-primary">{t.time}</span>
-            <Avatar peerId={t.peerId} emoji={t.emoji} tint={t.tint} class="size-6 rounded-md" text="text-[12px]" />
-            <span class="flex-1 truncate">{t.name}</span>
-            <span class="rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] text-primary">{t.nextRun}</span>
+            <span class="w-11 font-mono text-[11.5px] text-primary">{task.time}</span>
+            <Avatar peerId={task.peerId} emoji={task.emoji} tint={task.tint} class="size-6 rounded-md" text="text-[12px]" />
+            <span class="flex-1 truncate">{task.name}</span>
+            <span class="rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] text-primary">{formatNextRun(task.nextRunAt, task.status)}</span>
           </div>
         {/each}
       </div>
@@ -252,7 +268,7 @@
 
     <!-- 热力图 -->
     <div class="rounded-2xl border border-border bg-card p-[18px]">
-      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">近 14 天签到</div>
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dash.heatmap")}</div>
       <div class="mt-4 grid grid-cols-7 gap-1.5">
         {#each heat as h, i (i)}
           <div class="aspect-square rounded {heatCls[h] ?? 'bg-secondary'}"></div>

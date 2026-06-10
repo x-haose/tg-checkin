@@ -47,6 +47,9 @@ func main() {
 	// API 凭据: 用户自定义优先, 否则内置默认 (见 newTgClient 的优先级解析)。
 	credStore := config.NewFileCredentialStore(dataPath("apicreds.json"))
 
+	// 应用级界面偏好 (语言等)。
+	settingsStore := config.NewFileSettingsStore(dataPath("settings.json"))
+
 	tg := newTgClient(ctx, credStore, proxyURL)
 	scheduler := core.NewScheduler(repo, tg)
 
@@ -60,6 +63,7 @@ func main() {
 			application.NewService(service.NewCheckinService(repo, scheduler)),
 			application.NewService(service.NewProxyService(proxyStore, tg)),
 			application.NewService(service.NewCredentialsService(credStore, tg)),
+			application.NewService(service.NewSettingsService(settingsStore)),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),

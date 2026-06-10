@@ -6,11 +6,19 @@
   import Toaster from "$lib/components/Toaster.svelte";
   import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
   import { app } from "$lib/store.svelte";
+  import { i18n, t } from "$lib/i18n.svelte";
+  import { getSettings } from "$lib/api";
   import { Events } from "@wailsio/runtime";
   let { children } = $props();
 
   onMount(() => {
     app.bootstrap();
+    // 持久化的语言偏好 (settings.json); 读到前先按系统语言显示, 注入后响应式切换。
+    getSettings()
+      .then((s) => i18n.init(s.lang))
+      .catch(() => {
+        // 非 Wails 环境或读取失败: 保持跟随系统。
+      });
     // 后端调度器自动签到完成后会发 "tasks:changed", 收到即重新拉取数据,
     // 让倒计时/进度/状态实时更新, 无需用户手动刷新。
     let off: (() => void) | undefined;
@@ -26,7 +34,7 @@
 {#if !app.bootstrapped}
   <!-- 启动检查登录态 -->
   <div class="grid h-screen place-items-center bg-background text-[13px] text-muted-foreground">
-    加载中…
+    {t("common.loading")}
   </div>
 {:else if !app.authorized}
   <Login />

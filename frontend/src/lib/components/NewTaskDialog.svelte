@@ -19,6 +19,7 @@
   import { langOf, type ViewTask } from "$lib/view";
   import Avatar from "$lib/components/Avatar.svelte";
   import { toast, errMsg } from "$lib/toast.svelte";
+  import { t } from "$lib/i18n.svelte";
   import { Events } from "@wailsio/runtime";
   import { Search, X, Loader2, ArrowLeft, Users, Bot, Hash, MessagesSquare, RefreshCw } from "@lucide/svelte";
 
@@ -97,7 +98,7 @@
       if (dialogs.length === 0) {
         loadErr = msg; // 冷启动无缓存可显示, 才阻塞展示错误
       } else if (manual) {
-        toast.error(`同步会话失败: ${msg}`); // 显式刷新才提示, 列表保持可用
+        toast.error(t("nt.syncFailed", { msg })); // 显式刷新才提示, 列表保持可用
       }
       // 自动后台同步失败且已有缓存: 静默, 列表/搜索照常工作。
     } finally {
@@ -149,7 +150,7 @@
       return inFolder && inSearch;
     }),
   );
-  const kindLabel = (k: string) => (k === "bot" ? "机器人" : k === "channel" ? "频道" : "群组");
+  const kindLabel = (k: string) => (k === "bot" ? t("nt.kindBot") : k === "channel" ? t("nt.kindChannel") : t("nt.kindGroup"));
 
   async function pickDialog(d: Dialog) {
     selected = d;
@@ -187,8 +188,8 @@
     }
   }
 
-  function pickTopic(t: Topic | null) {
-    selectedTopic = t;
+  function pickTopic(tp: Topic | null) {
+    selectedTopic = tp;
     step = "config";
   }
 
@@ -200,12 +201,12 @@
 
   const headerTitle = $derived(
     isEdit
-      ? "编辑签到"
+      ? t("nt.editTitle")
       : step === "pick"
-        ? "选择群组 / 机器人"
+        ? t("nt.pickTitle")
         : step === "topic"
-          ? "选择话题"
-          : "配置签到",
+          ? t("nt.topicTitle")
+          : t("nt.configTitle"),
   );
 
   // 配置步头部展示: 兼容新建 (来自所选 Dialog) 与编辑 (来自既有任务)。
@@ -222,7 +223,7 @@
     if (!isEdit && !selected) return;
     // 开了回执验证就必须配成功词 (与后端校验一致, 前端先拦更快)。
     if (verify && successWords.length === 0) {
-      saveErr = "开启回执验证时请至少添加一个成功词";
+      saveErr = t("nt.verifyNeedWords");
       toast.error(saveErr);
       return;
     }
@@ -281,7 +282,7 @@
           })();
       await saveTask(task);
       await app.refresh();
-      toast.success(isEdit ? `已更新「${task.title}」` : `已创建签到「${task.title}」`);
+      toast.success(isEdit ? t("nt.updated", { name: task.title }) : t("nt.created", { name: task.title }));
       onClose();
     } catch (e) {
       saveErr = errMsg(e);
@@ -321,12 +322,12 @@
         <div class="flex items-center gap-2">
           <div class="flex flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-[13px]">
             <Search class="size-3.5 text-muted-foreground" />
-            <input bind:value={search} placeholder="搜索群组 / 机器人…" class="w-full bg-transparent outline-none placeholder:text-muted-foreground" />
+            <input bind:value={search} placeholder={t("tasks.searchPlaceholder")} class="w-full bg-transparent outline-none placeholder:text-muted-foreground" />
           </div>
           <button
             onclick={() => refresh(true)}
             disabled={refreshing}
-            title="刷新列表 (同步中途新建 / 加入 / 退出的群)"
+            title={t("nt.refreshTip")}
             class="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
           >
             <RefreshCw class="size-3.5 {refreshing ? 'animate-spin' : ''}" />
@@ -339,7 +340,7 @@
               onclick={() => (activeFolder = 0)}
               class="shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition-colors
                 {activeFolder === 0 ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}"
-            >所有聊天</button>
+            >{t("nt.allChats")}</button>
             {#each folders as f (f.id)}
               <button
                 onclick={() => (activeFolder = f.id)}
@@ -354,9 +355,9 @@
         {#if loading}
           <div class="grid place-items-center py-12 text-muted-foreground"><Loader2 class="size-5 animate-spin" /></div>
         {:else if loadErr}
-          <div class="px-3 py-8 text-center text-[12.5px] text-destructive">加载会话失败: {loadErr}</div>
+          <div class="px-3 py-8 text-center text-[12.5px] text-destructive">{t("nt.loadDialogsFailed", { msg: loadErr })}</div>
         {:else if filtered.length === 0 && !search.trim()}
-          <div class="px-3 py-8 text-center text-[12.5px] text-muted-foreground">没有匹配的会话</div>
+          <div class="px-3 py-8 text-center text-[12.5px] text-muted-foreground">{t("nt.noDialogs")}</div>
         {:else}
           {#each filtered as d (d.peerId)}
             <button
@@ -370,7 +371,7 @@
               </div>
               {#if d.isForum}
                 <span class="flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">
-                  <MessagesSquare class="size-3" /> 话题
+                  <MessagesSquare class="size-3" /> {t("nt.forumBadge")}
                 </span>
               {/if}
               <span class="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
@@ -393,8 +394,8 @@
                 {#if resolving}<Loader2 class="size-4 animate-spin" />{:else}<Search class="size-4" />{/if}
               </div>
               <div class="min-w-0 flex-1">
-                <div class="truncate text-[13px] font-medium">解析 “{search.trim()}”</div>
-                <div class="truncate text-[11px] text-muted-foreground">按 @用户名 添加机器人 / 频道 / 群</div>
+                <div class="truncate text-[13px] font-medium">{t("nt.resolve", { q: search.trim() })}</div>
+                <div class="truncate text-[11px] text-muted-foreground">{t("nt.resolveHint")}</div>
               </div>
             </button>
             {#if resolveErr}
@@ -415,20 +416,20 @@
           onclick={() => pickTopic(null)}
         >
           <div class="grid size-8 place-items-center rounded-lg bg-secondary text-muted-foreground"><MessagesSquare class="size-4" /></div>
-          <div class="text-[13px] font-medium">整个群 (General)</div>
+          <div class="text-[13px] font-medium">{t("nt.wholeGroup")}</div>
         </button>
         {#if topicsLoading}
           <div class="grid place-items-center py-10 text-muted-foreground"><Loader2 class="size-5 animate-spin" /></div>
         {:else if topicsErr}
-          <div class="px-3 py-6 text-center text-[12.5px] text-destructive">加载话题失败: {topicsErr}</div>
+          <div class="px-3 py-6 text-center text-[12.5px] text-destructive">{t("nt.loadTopicsFailed", { msg: topicsErr })}</div>
         {:else}
-          {#each topics as t (t.id)}
+          {#each topics as topic (topic.id)}
             <button
               class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-accent"
-              onclick={() => pickTopic(t)}
+              onclick={() => pickTopic(topic)}
             >
               <div class="grid size-8 place-items-center rounded-lg bg-secondary text-muted-foreground"><Hash class="size-4" /></div>
-              <div class="truncate text-[13px]">{t.title}</div>
+              <div class="truncate text-[13px]">{topic.title}</div>
             </button>
           {/each}
         {/if}
@@ -448,11 +449,11 @@
 
         <div class="grid grid-cols-2 gap-4">
           <div class="flex flex-col gap-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">签到时间</span>
+            <span class="text-[11px] font-medium text-muted-foreground">{t("nt.timeLabel")}</span>
             <input type="time" bind:value={time} class="rounded-lg border border-border bg-background px-3 py-2 font-mono text-[13px] outline-none focus:border-primary" />
           </div>
           <div class="flex flex-col gap-1.5">
-            <span class="text-[11px] font-medium text-muted-foreground">语言</span>
+            <span class="text-[11px] font-medium text-muted-foreground">{t("nt.langLabel")}</span>
             <select bind:value={langCode} class="rounded-lg border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-primary">
               {#each langs as l (l)}
                 <option value={l}>{langOf(l).flag} {langOf(l).label}</option>
@@ -462,9 +463,9 @@
         </div>
 
         <div class="mt-4 flex flex-col gap-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">频率</span>
+          <span class="text-[11px] font-medium text-muted-foreground">{t("nt.freqLabel")}</span>
           <div class="flex gap-1.5 rounded-xl border border-border bg-background p-1">
-            {#each [["daily", "每天"], ["weekdays", "工作日"]] as [v, label] (v)}
+            {#each [["daily", t("freq.daily")], ["weekdays", t("freq.weekdays")]] as [v, label] (v)}
               <button
                 onclick={() => (frequency = v as "daily" | "weekdays")}
                 class="flex-1 rounded-lg py-1.5 text-[12.5px] font-medium transition-colors
@@ -475,12 +476,12 @@
         </div>
 
         <div class="mt-4 flex flex-col gap-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">签到内容</span>
+          <span class="text-[11px] font-medium text-muted-foreground">{t("nt.msgLabel")}</span>
           <input bind:value={message} placeholder="/checkin" class="rounded-lg border border-border bg-background px-3 py-2 font-mono text-[13px] outline-none focus:border-primary" />
         </div>
 
         <div class="mt-4 flex flex-col gap-1.5">
-          <span class="text-[11px] font-medium text-muted-foreground">随机延迟 (防风控, 秒)</span>
+          <span class="text-[11px] font-medium text-muted-foreground">{t("nt.jitterLabel")}</span>
           <input type="number" bind:value={jitter} class="w-32 rounded-lg border border-border bg-background px-3 py-2 font-mono text-[13px] outline-none focus:border-primary" />
         </div>
 
@@ -491,8 +492,8 @@
             class="flex w-full items-center justify-between text-left"
           >
             <span class="flex flex-col gap-0.5">
-              <span class="text-[12.5px] font-medium">回执验证</span>
-              <span class="text-[11px] text-muted-foreground">收到含成功词的回复才算签到成功, 否则只是"已发送"</span>
+              <span class="text-[12.5px] font-medium">{t("nt.verifyLabel")}</span>
+              <span class="text-[11px] text-muted-foreground">{t("nt.verifyHint")}</span>
             </span>
             <span class="relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors {verify ? 'bg-primary' : 'bg-muted'}">
               <span class="absolute top-[3px] size-4 rounded-full bg-white transition-all {verify ? 'left-[19px]' : 'left-[3px]'}"></span>
@@ -501,13 +502,13 @@
 
           {#if verify}
             <div class="mt-3 flex flex-col gap-1.5">
-              <span class="text-[11px] font-medium text-muted-foreground">成功词 (回复包含任一即判成功, 回车添加)</span>
+              <span class="text-[11px] font-medium text-muted-foreground">{t("nt.wordsLabel")}</span>
               {#if successWords.length}
                 <div class="flex flex-wrap gap-1.5">
                   {#each successWords as w (w)}
                     <span class="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-1 text-[12px] text-primary">
                       {w}
-                      <button type="button" onclick={() => removeWord(w)} class="hover:text-foreground" aria-label="删除">
+                      <button type="button" onclick={() => removeWord(w)} class="hover:text-foreground" aria-label={t("common.delete")}>
                         <X class="size-3" />
                       </button>
                     </span>
@@ -518,10 +519,10 @@
                 bind:value={wordInput}
                 onkeydown={onWordKey}
                 onblur={addWord}
-                placeholder="如 签到成功 / 打卡成功 / checked in"
+                placeholder={t("nt.wordsPlaceholder")}
                 class="rounded-lg border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-primary"
               />
-              <p class="text-[11px] text-muted-foreground">子串匹配、忽略大小写; 回复常带名字/积分, 填核心词即可。</p>
+              <p class="text-[11px] text-muted-foreground">{t("nt.wordsHint")}</p>
             </div>
           {/if}
         </div>
@@ -531,10 +532,10 @@
         {/if}
       </div>
       <div class="flex justify-end gap-2.5 border-t border-border px-5 py-3.5">
-        <Button variant="ghost" size="sm" onclick={onClose}>取消</Button>
+        <Button variant="ghost" size="sm" onclick={onClose}>{t("common.cancel")}</Button>
         <Button size="sm" disabled={saving} onclick={save}>
           {#if saving}<Loader2 class="size-4 animate-spin" />{/if}
-          {isEdit ? "保存修改" : "创建签到"}
+          {isEdit ? t("nt.saveEdit") : t("nt.create")}
         </Button>
       </div>
     {/if}

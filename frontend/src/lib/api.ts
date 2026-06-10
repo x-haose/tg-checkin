@@ -7,9 +7,11 @@ import {
   CredentialsService,
   DialogService,
   ProxyService,
+  SettingsService,
 } from "../../bindings/github.com/haose/checkmate/internal/service/index.js";
 import {
   APICredentials,
+  AppSettings,
   ProxyConfig,
   CheckinTask,
 } from "../../bindings/github.com/haose/checkmate/internal/core/models.js";
@@ -28,11 +30,10 @@ import type {
 
 export type { Account, Dialog, DayStat, Folder, LogEntry, RunLog, Topic };
 export type { GoFrequency, GoStatus };
-export { APICredentials, ProxyConfig, CheckinTask };
+export { APICredentials, AppSettings, ProxyConfig, CheckinTask };
 import {
   emojiOf,
   langOf,
-  formatNextRun,
   tintOf,
   type CheckinStatus,
   type Frequency,
@@ -60,7 +61,6 @@ function toView(t: GoTask): ViewTask {
     jitterSec: t.jitterSeconds,
     streak: t.streak,
     enabled: t.enabled,
-    nextRun: formatNextRun(t.nextRunAt, status),
     nextRunAt: t.nextRunAt,
     weekdays: t.weekdays ?? [],
     topicId: t.topicId,
@@ -180,4 +180,14 @@ export async function getCredentials(): Promise<APICredentials> {
 
 export async function saveCredentials(cfg: APICredentials): Promise<void> {
   await CredentialsService.Save(cfg);
+}
+
+// ---- 应用设置 (界面语言等) ----
+
+export async function getSettings(): Promise<AppSettings> {
+  return SettingsService.Get();
+}
+
+export async function saveSettings(cfg: AppSettings): Promise<void> {
+  await SettingsService.Save(cfg);
 }

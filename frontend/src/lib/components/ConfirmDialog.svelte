@@ -1,5 +1,6 @@
 <script lang="ts">
   import { confirmDialog } from "$lib/confirm.svelte";
+  import { t } from "$lib/i18n.svelte";
   import { Button } from "$lib/components/ui/button";
   import { AlertTriangle } from "@lucide/svelte";
   import { fade, scale } from "svelte/transition";
@@ -34,14 +35,14 @@
       </div>
       <div class="flex justify-end gap-2.5 border-t border-border bg-secondary/30 px-5 py-3.5">
         <Button variant="ghost" size="sm" onclick={() => confirmDialog.cancel()}>
-          {c.cancelText ?? "取消"}
+          {c.cancelText ?? t("common.cancel")}
         </Button>
         <Button
           size="sm"
           variant={c.danger ? "destructive" : "default"}
           onclick={() => confirmDialog.confirm()}
         >
-          {c.confirmText ?? "确认"}
+          {c.confirmText ?? t("common.confirm")}
         </Button>
       </div>
     </div>
