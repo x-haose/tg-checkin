@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // FileCredentialStore 把 Telegram API 凭据存到一个 JSON 文件, 实现 core.CredentialStore。

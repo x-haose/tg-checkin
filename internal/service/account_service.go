@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // AccountService 驱动 TG 登录流程并暴露当前账号状态。

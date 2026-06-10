@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // CheckinService 暴露签到任务的增删改查、立即执行与日志查询。

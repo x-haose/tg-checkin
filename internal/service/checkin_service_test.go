@@ -3,9 +3,9 @@ package service
 import (
 	"testing"
 
-	"github.com/haose/checkmate/internal/core"
-	"github.com/haose/checkmate/internal/infra/storage"
-	"github.com/haose/checkmate/internal/infra/telegram"
+	"github.com/x-haose/tg-checkin/internal/core"
+	"github.com/x-haose/tg-checkin/internal/infra/storage"
+	"github.com/x-haose/tg-checkin/internal/infra/telegram"
 )
 
 // 用内存仓库 + TG 桩 + 调度器组装 CheckinService, 验证应用层数据通路。

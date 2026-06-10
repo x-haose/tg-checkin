@@ -71,7 +71,7 @@ export const zh = {
   "sidebar.doneSuffix": "已完成",
 
   // ---- 登录 ----
-  "login.title": "登录 CheckMate",
+  "login.title": "登录 TG Checkin",
   "login.subtitle": "连接你的 Telegram 账号以管理定时签到",
   "login.stepPhone": "手机号",
   "login.stepCode": "验证码",
@@ -87,7 +87,7 @@ export const zh = {
   "login.passwordPlaceholder": "你的 2FA 密码",
   "login.verify": "验证",
   "login.restart": "重新开始",
-  "login.disclaimer": "验证码由 Telegram 官方下发, CheckMate 不会保存你的密码",
+  "login.disclaimer": "验证码由 Telegram 官方下发, TG Checkin 不会保存你的密码",
   "login.hideConn": "隐藏连接设置",
   "login.showConn": "连不上 Telegram? 设置代理 / API 凭据",
 

@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // DialogService 暴露当前账号下可作为签到目标的会话列表。

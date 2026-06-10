@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 func TestFileSettingsStore_RoundTrip(t *testing.T) {

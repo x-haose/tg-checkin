@@ -39,7 +39,7 @@
   <!-- 品牌 (顶部留出 macOS 交通灯空间, 整条可拖拽移动窗口) -->
   <div class="flex items-center gap-2.5 px-2 pb-4" style="--wails-draggable: drag;">
     <div class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-primary to-violet-400 text-sm shadow-lg shadow-primary/20">✦</div>
-    <div class="font-semibold tracking-tight">CheckMate</div>
+    <div class="font-semibold tracking-tight">TG Checkin</div>
     <div class="ml-auto font-mono text-[10px] text-muted-foreground">v0.1</div>
   </div>
 

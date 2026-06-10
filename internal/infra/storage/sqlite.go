@@ -10,8 +10,8 @@ import (
 
 	_ "modernc.org/sqlite" // 纯 Go SQLite 驱动, 注册为 "sqlite"
 
-	"github.com/haose/checkmate/internal/core"
-	"github.com/haose/checkmate/internal/infra/storage/sqlitedb"
+	"github.com/x-haose/tg-checkin/internal/core"
+	"github.com/x-haose/tg-checkin/internal/infra/storage/sqlitedb"
 )
 
 //go:embed schema.sql

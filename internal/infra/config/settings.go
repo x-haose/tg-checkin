@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // FileSettingsStore 把应用级界面偏好存到一个 JSON 文件, 实现 core.SettingsStore。

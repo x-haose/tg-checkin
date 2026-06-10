@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/haose/checkmate/internal/core"
+import "github.com/x-haose/tg-checkin/internal/core"
 
 // seed 返回开发期示例任务, 字段与前端 mock 对齐, 方便联调。
 // 接入真实 TG 后删除此文件即可。

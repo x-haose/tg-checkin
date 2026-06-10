@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // ErrNotFound 在按 ID 找不到任务时返回。

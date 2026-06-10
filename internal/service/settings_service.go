@@ -3,7 +3,7 @@ package service
 import (
 	"fmt"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // SettingsService 暴露应用级界面偏好 (语言等) 的读取与保存。

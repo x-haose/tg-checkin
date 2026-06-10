@@ -1,0 +1,11 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- TG Checkin 前景层 (Icon Composer 用, 透明底):
+       白色尾迹 ✓ + 纸飞机; 背景渐变由 icon.json 的 fill 提供。 -->
+  <path d="M 244 510 L 376 645 L 622 493" fill="none"
+        stroke="#ffffff" stroke-opacity="0.95" stroke-width="78"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(711 437) rotate(-32) scale(1.25)">
+    <path d="M 120 0 L -80 -52 L -48 0 Z" fill="#ffffff"/>
+    <path d="M 120 0 L -48 0 L -80 52 Z" fill="#ffffff" fill-opacity="0.82"/>
+  </g>
+</svg>

@@ -70,7 +70,7 @@ export const en: Record<keyof typeof zh, string> = {
   "sidebar.doneSuffix": "done",
 
   // ---- 登录 ----
-  "login.title": "Sign in to CheckMate",
+  "login.title": "Sign in to TG Checkin",
   "login.subtitle": "Connect your Telegram account to manage scheduled check-ins",
   "login.stepPhone": "Phone",
   "login.stepCode": "Code",
@@ -86,7 +86,7 @@ export const en: Record<keyof typeof zh, string> = {
   "login.passwordPlaceholder": "Your 2FA password",
   "login.verify": "Verify",
   "login.restart": "Start over",
-  "login.disclaimer": "The code is sent by Telegram. CheckMate never stores your password.",
+  "login.disclaimer": "The code is sent by Telegram. TG Checkin never stores your password.",
   "login.hideConn": "Hide connection settings",
   "login.showConn": "Can't reach Telegram? Set up proxy / API credentials",
 

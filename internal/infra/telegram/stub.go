@@ -9,7 +9,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // Stub 是 core.TgClient 的假实现, 仅用于开发联调。

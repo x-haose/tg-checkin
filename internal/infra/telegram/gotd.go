@@ -37,7 +37,7 @@ import (
 	"golang.org/x/net/proxy"
 	"golang.org/x/time/rate"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 const (
@@ -49,13 +49,13 @@ const (
 // tgLogger 构造 gotd 内部使用的 zap 日志器, 输出到 stderr (控制台)。
 // 默认 Warn (只报真问题): gotd 的自动重连/拆连接/会话事件都是 INFO 且带多行 errorVerbose,
 // 日常跑无需刷屏 (代理偶发断连→gotd 秒级自愈, 我们自己的简洁 [tg] 拨号/已连接 日志仍保留)。
-// CHECKMATE_TG_INFO=1 升 Info 看重连/会话事件; CHECKMATE_TG_DEBUG=1 升 Debug 看每个 RPC。
+// TGCHECKIN_TG_INFO=1 升 Info 看重连/会话事件; TGCHECKIN_TG_DEBUG=1 升 Debug 看每个 RPC。
 // 构造失败则返回 nil (gotd 退化为无日志)。
 func tgLogger() *zap.Logger {
 	level := zapcore.WarnLevel // 默认只看真问题; 自动重连等 INFO 噪音不刷屏
-	if os.Getenv("CHECKMATE_TG_DEBUG") != "" {
+	if os.Getenv("TGCHECKIN_TG_DEBUG") != "" {
 		level = zapcore.DebugLevel
-	} else if os.Getenv("CHECKMATE_TG_INFO") != "" {
+	} else if os.Getenv("TGCHECKIN_TG_INFO") != "" {
 		level = zapcore.InfoLevel
 	}
 	cfg := zap.NewDevelopmentConfig()
@@ -576,7 +576,7 @@ func (g *GoTD) startRun() {
 		Device:         tgDevice,
 		UpdateHandler:  dispatcher,
 		// 接上 gotd 内部日志 (连接/重连/RPC/FLOOD_WAIT/DC 迁移), 让协议层真相可见,
-		// 排障不靠猜。默认 Info; CHECKMATE_TG_DEBUG=1 升到 Debug (每个 RPC 收发)。
+		// 排障不靠猜。默认 Info; TGCHECKIN_TG_DEBUG=1 升到 Debug (每个 RPC 收发)。
 		Logger: tgLogger(),
 		Middlewares: []tdtelegram.Middleware{
 			// 必须用 SimpleWaiter (每调用各自重试), 不能用 scheduler 版 floodwait.Waiter:

@@ -16,11 +16,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/icons"
 
-	"github.com/haose/checkmate/internal/core"
-	"github.com/haose/checkmate/internal/infra/config"
-	"github.com/haose/checkmate/internal/infra/storage"
-	"github.com/haose/checkmate/internal/infra/telegram"
-	"github.com/haose/checkmate/internal/service"
+	"github.com/x-haose/tg-checkin/internal/core"
+	"github.com/x-haose/tg-checkin/internal/infra/config"
+	"github.com/x-haose/tg-checkin/internal/infra/storage"
+	"github.com/x-haose/tg-checkin/internal/infra/telegram"
+	"github.com/x-haose/tg-checkin/internal/service"
 )
 
 //go:embed all:frontend/dist
@@ -55,7 +55,7 @@ func main() {
 
 	// ---- 创建应用并注册前端可调用的 Service ----
 	app := application.New(application.Options{
-		Name:        "CheckMate",
+		Name:        "TG Checkin",
 		Description: "Telegram 群组/机器人定时自动签到",
 		Services: []application.Service{
 			application.NewService(service.NewAccountService(tg, repo)),
@@ -90,7 +90,7 @@ func main() {
 	}
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "CheckMate",
+		Title:  "TG Checkin",
 		Width:  1180,
 		Height: 760,
 		Mac: application.MacWindow{
@@ -111,7 +111,7 @@ func main() {
 
 	// 系统托盘: 图标常驻菜单栏; 左键点开/聚焦主窗; 菜单含 显示 / 退出。
 	tray := app.SystemTray.New()
-	tray.SetTooltip("CheckMate")
+	tray.SetTooltip("TG Checkin")
 	if runtime.GOOS == "darwin" {
 		tray.SetTemplateIcon(icons.SystrayMacTemplate)
 	}
@@ -120,8 +120,8 @@ func main() {
 		mainWindow.Focus()
 	}
 	trayMenu := app.NewMenu()
-	trayMenu.Add("显示 CheckMate").OnClick(func(*application.Context) { showMain() })
-	trayMenu.Add("退出 CheckMate").OnClick(func(*application.Context) { app.Quit() })
+	trayMenu.Add("显示 TG Checkin").OnClick(func(*application.Context) { showMain() })
+	trayMenu.Add("退出 TG Checkin").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetMenu(trayMenu)
 	tray.OnClick(showMain)
 
@@ -175,7 +175,7 @@ func avatarMiddleware(tg core.TgClient) application.Middleware {
 }
 
 // newTgClient 创建真实 Telegram 客户端 (gotd)。
-// 凭据优先级: 用户自定义 (配置文件) > 环境变量 CHECKMATE_API_* > 内置默认。
+// 凭据优先级: 用户自定义 (配置文件) > 环境变量 TGCHECKIN_API_* > 内置默认。
 func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL string) core.TgClient {
 	// 1) 用户在设置里保存的自定义凭据 (最高优先级)。
 	if c, err := credStore.GetCredentials(); err == nil && c.IsCustom() {
@@ -186,32 +186,52 @@ func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL s
 
 	// 2) 环境变量覆盖; 3) 内置默认。
 	appID := telegram.DefaultAppID
-	if v := os.Getenv("CHECKMATE_API_ID"); v != "" {
+	if v := os.Getenv("TGCHECKIN_API_ID"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			appID = n
 		} else {
-			log.Printf("[tg] CHECKMATE_API_ID 非法 (%q), 改用内置默认", v)
+			log.Printf("[tg] TGCHECKIN_API_ID 非法 (%q), 改用内置默认", v)
 		}
 	}
 	appHash := telegram.DefaultAppHash
-	if v := os.Getenv("CHECKMATE_API_HASH"); v != "" {
+	if v := os.Getenv("TGCHECKIN_API_HASH"); v != "" {
 		appHash = v
 	}
 	log.Printf("[tg] 接入 Telegram (gotd), app_id=%d, proxy=%t", appID, proxyURL != "")
 	return telegram.NewGoTD(ctx, appID, appHash, dataPath("session.json"), proxyURL)
 }
 
-// dataPath 返回 <用户配置目录>/CheckMate/<name>, 并确保目录存在。
+// dataPath 返回 <用户配置目录>/TG Checkin/<name>, 并确保目录存在。
 func dataPath(name string) string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		dir = "."
 	}
-	dir = filepath.Join(dir, "CheckMate")
+	migrateLegacyDataDir(dir)
+	dir = filepath.Join(dir, "TG Checkin")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Fatalf("创建数据目录失败: %v", err)
 	}
 	return filepath.Join(dir, name)
+}
+
+// migrateLegacyDataDir 把旧品牌名 CheckMate 的数据目录迁移到 TG Checkin
+// (应用改名, 2026-06)。仅在旧目录存在且新目录尚不存在时整体改名,
+// 登录态/任务库/头像缓存无缝带过去; 失败不致命 (会以全新目录启动, 旧数据保留原地)。
+func migrateLegacyDataDir(base string) {
+	oldDir := filepath.Join(base, "CheckMate")
+	newDir := filepath.Join(base, "TG Checkin")
+	if _, err := os.Stat(newDir); err == nil {
+		return // 新目录已存在, 不动
+	}
+	if _, err := os.Stat(oldDir); err != nil {
+		return // 没有旧数据
+	}
+	if err := os.Rename(oldDir, newDir); err != nil {
+		log.Printf("[migrate] 数据目录迁移失败 (将以全新目录启动): %v", err)
+	} else {
+		log.Printf("[migrate] 数据目录已迁移: %s → %s", oldDir, newDir)
+	}
 }
 
 // dbPath 返回 SQLite 数据库文件路径。

@@ -1,4 +1,4 @@
-module github.com/haose/checkmate
+module github.com/x-haose/tg-checkin
 
 go 1.25.7
 

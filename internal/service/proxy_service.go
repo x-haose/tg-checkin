@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // ProxyService 暴露代理设置的读取与保存; 保存后即时应用 (重连)。

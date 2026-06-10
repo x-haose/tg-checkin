@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/haose/checkmate/internal/core"
+	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // FileProxyStore 把代理设置存到一个 JSON 文件, 实现 core.ProxyStore。

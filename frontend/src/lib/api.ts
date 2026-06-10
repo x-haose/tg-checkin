@@ -8,13 +8,13 @@ import {
   DialogService,
   ProxyService,
   SettingsService,
-} from "../../bindings/github.com/haose/checkmate/internal/service/index.js";
+} from "../../bindings/github.com/x-haose/tg-checkin/internal/service/index.js";
 import {
   APICredentials,
   AppSettings,
   ProxyConfig,
   CheckinTask,
-} from "../../bindings/github.com/haose/checkmate/internal/core/models.js";
+} from "../../bindings/github.com/x-haose/tg-checkin/internal/core/models.js";
 import type {
   Account,
   CheckinTask as GoTask,
@@ -26,7 +26,7 @@ import type {
   RunLog,
   Status as GoStatus,
   Topic,
-} from "../../bindings/github.com/haose/checkmate/internal/core/models.js";
+} from "../../bindings/github.com/x-haose/tg-checkin/internal/core/models.js";
 
 export type { Account, Dialog, DayStat, Folder, LogEntry, RunLog, Topic };
 export type { GoFrequency, GoStatus };
