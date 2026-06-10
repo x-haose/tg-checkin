@@ -145,7 +145,7 @@ func (g *GoTD) emitEvent(name string, data ...any) {
 // NewGoTD 创建客户端并在后台启动 (不阻塞)。proxyURL 为空表示直连。
 func NewGoTD(ctx context.Context, appID int, appHash, sessionPath, proxyURL string) *GoTD {
 	avatarsDir := filepath.Join(filepath.Dir(sessionPath), "avatars")
-	_ = os.MkdirAll(avatarsDir, 0o755)
+	_ = os.MkdirAll(avatarsDir, 0o700)
 	g := &GoTD{
 		appCtx:      ctx,
 		appID:       appID,
@@ -325,7 +325,8 @@ func (g *GoTD) warmDialogs() {
 	}
 	go func() {
 		defer func() { <-g.warmSem }()
-		if _, err := g.Dialogs(context.Background()); err != nil {
+		// 挂在应用上下文: app 退出时取消, 不让预热 RPC 拖到 120s 超时。
+		if _, err := g.Dialogs(g.appCtx); err != nil {
 			log.Printf("[tg] 头像预热拉取会话失败: %v", err)
 		}
 	}()
@@ -813,7 +814,8 @@ func (g *GoTD) Dialogs(ctx context.Context) ([]core.Dialog, error) {
 	if cache != nil {
 		if stale {
 			go func() {
-				if _, err := g.fetchDialogs(context.Background()); err != nil {
+				// 挂在应用上下文: app 退出时取消后台刷新。
+				if _, err := g.fetchDialogs(g.appCtx); err != nil {
 					log.Printf("[tg] 后台刷新会话失败: %v", err)
 				}
 			}()
@@ -1113,7 +1115,17 @@ func (g *GoTD) ResolvePeer(ctx context.Context, username string) (core.Dialog, e
 	}
 
 	g.mu.Lock()
-	defer g.savePeers() // 持久化解析出的 peer (LIFO: 先 Unlock 再 save, 避免自锁)
+	// 缩略图先收集到局部变量, 解锁后再写盘 —— 持锁做文件 I/O 会拖住整把锁
+	// (连带 SendMessage/消息分发), fetchDialogs 是同款处理。
+	// defer LIFO: Unlock → 写缩略图 → savePeers, 后两者都在锁外执行。
+	var thumbID int64
+	var thumbData []byte
+	defer g.savePeers()
+	defer func() {
+		if thumbID != 0 {
+			g.writeThumbCache(thumbID, thumbData)
+		}
+	}()
 	defer g.mu.Unlock()
 	switch p := res.Peer.(type) {
 	case *tg.PeerUser:
@@ -1127,7 +1139,7 @@ func (g *GoTD) ResolvePeer(ctx context.Context, username string) (core.Dialog, e
 		g.peers[usr.ID] = &tg.InputPeerUser{UserID: usr.ID, AccessHash: usr.AccessHash}
 		pid, thumb := userPhoto(usr.Photo)
 		g.photoIDs[usr.ID] = pid
-		g.writeThumbCache(usr.ID, thumb)
+		thumbID, thumbData = usr.ID, thumb
 		return core.Dialog{
 			PeerID: usr.ID, Title: strings.TrimSpace(usr.FirstName + " " + usr.LastName),
 			Username: at(usr.Username), Kind: core.KindBot,
@@ -1140,7 +1152,7 @@ func (g *GoTD) ResolvePeer(ctx context.Context, username string) (core.Dialog, e
 		g.peers[ch.ID] = &tg.InputPeerChannel{ChannelID: ch.ID, AccessHash: ch.AccessHash}
 		pid, thumb := chatPhoto(ch.Photo)
 		g.photoIDs[ch.ID] = pid
-		g.writeThumbCache(ch.ID, thumb)
+		thumbID, thumbData = ch.ID, thumb
 		kind := core.KindGroup
 		if ch.Broadcast {
 			kind = core.KindChannel
@@ -1157,7 +1169,7 @@ func (g *GoTD) ResolvePeer(ctx context.Context, username string) (core.Dialog, e
 		g.peers[ch.ID] = &tg.InputPeerChat{ChatID: ch.ID}
 		pid, thumb := chatPhoto(ch.Photo)
 		g.photoIDs[ch.ID] = pid
-		g.writeThumbCache(ch.ID, thumb)
+		thumbID, thumbData = ch.ID, thumb
 		return core.Dialog{
 			PeerID: ch.ID, Title: ch.Title, Kind: core.KindGroup, Members: ch.ParticipantsCount,
 		}, nil
@@ -1606,6 +1618,8 @@ func httpConnectDialer(proxyHost string, a *proxy.Auth) dcs.DialFunc {
 			conn.Close()
 			return nil, err
 		}
+		// CONNECT 响应体须关闭 (http.ReadResponse 契约); 隧道场景体为空, 关闭即归还内部 reader。
+		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			conn.Close()
 			return nil, fmt.Errorf("HTTP 代理 CONNECT 失败: %s", resp.Status)

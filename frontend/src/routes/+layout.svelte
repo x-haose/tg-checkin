@@ -23,7 +23,9 @@
     // 让倒计时/进度/状态实时更新, 无需用户手动刷新。
     let off: (() => void) | undefined;
     try {
-      off = Events.On("tasks:changed", () => app.refresh());
+      off = Events.On("tasks:changed", () => {
+        void app.refresh(); // refresh 内部已捕获错误 (lastError), 显式丢弃 Promise
+      });
     } catch {
       // 非 Wails 环境 (浏览器预览) 没有 runtime, 忽略。
     }

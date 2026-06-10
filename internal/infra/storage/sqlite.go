@@ -80,11 +80,12 @@ func migrate(db *sql.DB) error {
 	return nil
 }
 
-// hasColumn 判断某表是否已含某列 (table/col 均为内部常量, 无注入面)。
+// hasColumn 判断某表是否已含某列。
+// pragma_table_info 是表值函数, 参数可正常绑定 —— 全参数化, 杜绝拼接注入面。
 func hasColumn(db *sql.DB, table, col string) (bool, error) {
 	var n int
-	q := fmt.Sprintf("SELECT COUNT(*) FROM pragma_table_info('%s') WHERE name = ?", table)
-	if err := db.QueryRow(q, col).Scan(&n); err != nil {
+	const q = "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2"
+	if err := db.QueryRow(q, table, col).Scan(&n); err != nil {
 		return false, fmt.Errorf("检查列 %s.%s 失败: %w", table, col, err)
 	}
 	return n > 0, nil

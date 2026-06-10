@@ -41,13 +41,17 @@
   // 后台清晰版下完时, 后端按 peerID 发 avatar:ready → 改 ?a= 触发重取, 原地换清晰版。
   $effect(() => {
     if (!peerId) return;
-    const off = Events.On("avatar:ready", (e: { data?: number }) => {
-      if (e?.data === peerId) {
-        dead = false;
-        attempt += 1; // 变更 src 绕过缩略图缓存, 端点这次返回清晰版
-      }
-    });
-    return () => off();
+    try {
+      const off = Events.On("avatar:ready", (e: { data?: number }) => {
+        if (e?.data === peerId) {
+          dead = false;
+          attempt += 1; // 变更 src 绕过缩略图缓存, 端点这次返回清晰版
+        }
+      });
+      return () => off();
+    } catch {
+      // 非 Wails 环境 (浏览器预览) 没有 runtime, 忽略。
+    }
   });
 
   // 升级保险: 挂载后稍候一次性重取。覆盖"清晰版早已在盘、本会话不再下载 (故 avatar:ready

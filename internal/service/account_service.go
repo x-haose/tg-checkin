@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/x-haose/tg-checkin/internal/core"
 )
@@ -37,7 +38,10 @@ func (s *AccountService) SubmitCode(code string) (core.Account, error) {
 	if err != nil {
 		return core.Account{}, fmt.Errorf("验证码校验失败: %w", err)
 	}
-	_ = s.repo.SaveAccount(a)
+	// 账号缓存写失败不阻断登录 (启动时会从 TG 重新探测), 但必须留痕。
+	if err := s.repo.SaveAccount(a); err != nil {
+		slog.Error("登录成功但账号缓存写入失败", "err", err)
+	}
 	return a, nil
 }
 
@@ -47,7 +51,9 @@ func (s *AccountService) SubmitPassword(password string) (core.Account, error) {
 	if err != nil {
 		return core.Account{}, fmt.Errorf("两步验证失败: %w", err)
 	}
-	_ = s.repo.SaveAccount(a)
+	if err := s.repo.SaveAccount(a); err != nil {
+		slog.Error("登录成功但账号缓存写入失败", "err", err)
+	}
 	return a, nil
 }
 

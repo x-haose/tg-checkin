@@ -71,7 +71,7 @@ func TestCheckinService_SaveTaskPreservesRuntimeFields(t *testing.T) {
 		ID: "edit-1", PeerID: 42, Title: "测试群", Kind: core.KindGroup,
 		Status: core.StatusDone, Time: "09:00", Frequency: core.FreqDaily,
 		LangCode: "zh", Message: "/checkin", Streak: 7, Enabled: true,
-		LastRunDate: "2026-06-05",
+		LastRunDate: "2026-06-05", LastSuccessDate: "2026-06-05",
 	}
 	if err := repo.SaveTask(orig); err != nil {
 		t.Fatalf("准备数据: %v", err)
@@ -85,6 +85,7 @@ func TestCheckinService_SaveTaskPreservesRuntimeFields(t *testing.T) {
 	edit.Status = core.StatusWaiting
 	edit.Enabled = false
 	edit.LastRunDate = ""
+	edit.LastSuccessDate = ""
 	if err := svc.SaveTask(edit); err != nil {
 		t.Fatalf("SaveTask 编辑: %v", err)
 	}
@@ -101,6 +102,9 @@ func TestCheckinService_SaveTaskPreservesRuntimeFields(t *testing.T) {
 	}
 	if got.LastRunDate != "2026-06-05" {
 		t.Errorf("上次执行日期应保留, 实际 %q", got.LastRunDate)
+	}
+	if got.LastSuccessDate != "2026-06-05" {
+		t.Errorf("上次成功日期应保留 (否则编辑即重数连续天数), 实际 %q", got.LastSuccessDate)
 	}
 	if got.Status != core.StatusDone || !got.Enabled {
 		t.Errorf("状态与启用应保留 (done+enabled), 实际 status=%q enabled=%v", got.Status, got.Enabled)

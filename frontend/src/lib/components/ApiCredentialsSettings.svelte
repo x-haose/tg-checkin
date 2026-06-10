@@ -83,7 +83,7 @@
   <div class="mt-4 flex items-center gap-3">
     <Button size="sm" disabled={saving} onclick={save}>
       {#if saving}<Loader2 class="size-4 animate-spin" />{/if}
-      {saving ? t("creds.applying") : t("proxy.saveApply")}
+      {saving ? t("creds.applying") : t("creds.saveApply")}
     </Button>
     {#if result}
       {#if result.ok}

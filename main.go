@@ -208,7 +208,8 @@ func dataPath(name string) string {
 		dir = "."
 	}
 	dir = filepath.Join(dir, "TG Checkin")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// 0700: 目录下有 session/凭据/任务库, 不给本机其他用户遍历权限。
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		log.Fatalf("创建数据目录失败: %v", err)
 	}
 	return filepath.Join(dir, name)

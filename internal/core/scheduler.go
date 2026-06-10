@@ -180,7 +180,6 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 	s.save(t)
 	s.notify()
 
-	now := s.clock()
 	if jitter && t.JitterSeconds > 0 {
 		delay := time.Duration(rand.Intn(t.JitterSeconds+1)) * time.Second
 		select {
@@ -190,7 +189,9 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 		}
 	}
 
-	sentAt := s.clock().Unix()
+	// jitter 睡眠之后再取时间: 23:59 的任务延迟过午夜时, 日期/streak 必须记到实际发送日。
+	now := s.clock()
+	sentAt := now.Unix()
 	sendErr := s.tg.SendMessage(ctx, t.PeerID, t.TopicID, t.Message)
 	log := RunLog{TaskID: t.ID, At: sentAt, Message: t.Message}
 	today := now.Format(dateFmt)

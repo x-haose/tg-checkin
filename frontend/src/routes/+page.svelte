@@ -80,19 +80,16 @@
     }),
   );
 
-  // 按当前时段 + 真实账号名问候
-  const hour = new Date().getHours();
-  const greeting = $derived(
-    hour < 6
-      ? t("dash.greetingDawn")
-      : hour < 12
-        ? t("dash.greetingMorning")
-        : hour < 14
-          ? t("dash.greetingNoon")
-          : hour < 18
-            ? t("dash.greetingAfternoon")
-            : t("dash.greetingEvening"),
-  );
+  // 按当前时段 + 真实账号名问候。小时取值放在 $derived 内:
+  // 语言切换/数据刷新触发重算时取当下时段, 不会用挂载时冻结的旧值。
+  const greeting = $derived.by(() => {
+    const hour = new Date().getHours();
+    if (hour < 6) return t("dash.greetingDawn");
+    if (hour < 12) return t("dash.greetingMorning");
+    if (hour < 14) return t("dash.greetingNoon");
+    if (hour < 18) return t("dash.greetingAfternoon");
+    return t("dash.greetingEvening");
+  });
   const displayName = $derived(app.account?.displayName ?? "");
 
   let checkingIn = $state(false);
@@ -214,7 +211,8 @@
     <div class="rounded-2xl border border-border bg-card p-[18px]">
       <div class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dash.statusDist")}</div>
       <div class="mt-4 flex flex-col gap-2">
-        {#each [[t("status.done"), done, "bg-[var(--success)]"], [t("status.waiting"), waitingCount, "bg-primary"], [t("status.failed"), failedCount, "bg-destructive"]] as [k, v, c] (k)}
+        <!-- key 用稳定的状态名而非翻译文案, 切换语言时原地更新不重建 DOM -->
+        {#each [["done", t("status.done"), done, "bg-[var(--success)]"], ["waiting", t("status.waiting"), waitingCount, "bg-primary"], ["failed", t("status.failed"), failedCount, "bg-destructive"]] as [sk, k, v, c] (sk)}
           <div class="flex items-center gap-2 text-[12px]">
             <span class="w-11 text-muted-foreground">{k}</span>
             <div class="h-1.5 flex-1 overflow-hidden rounded bg-secondary">

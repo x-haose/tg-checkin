@@ -46,13 +46,22 @@ class AppStore {
     if (this.authorized) await this.refresh();
   }
 
+  // 登出进行中标记: 等待后端响应期间若调度器恰好发 tasks:changed 触发 refresh,
+  // 不让旧任务又被灌回来 (登出竞态)。
+  private loggingOut = false;
+
   async logout(): Promise<void> {
-    await api.logout();
-    this.account = await api.currentAccount();
-    this.tasks = [];
-    this.progress = { done: 0, total: 0 };
-    this.loaded = false;
-    this.lastError = null;
+    this.loggingOut = true;
+    try {
+      await api.logout();
+      this.tasks = [];
+      this.progress = { done: 0, total: 0 };
+      this.loaded = false;
+      this.lastError = null;
+      this.account = await api.currentAccount();
+    } finally {
+      this.loggingOut = false;
+    }
   }
 
   /**
@@ -61,6 +70,7 @@ class AppStore {
    * 避免把 "加载失败" 误显示成 "还没有任务"。
    */
   async refresh(): Promise<void> {
+    if (this.loggingOut) return;
     try {
       const [tasks, progress, history] = await Promise.all([
         api.listTasks(),

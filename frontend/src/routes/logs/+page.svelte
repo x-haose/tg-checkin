@@ -41,7 +41,9 @@
     let off: (() => void) | undefined;
     try {
       // 调度器签到完成后发 "tasks:changed", 日志页同步刷新最新记录。
-      off = Events.On("tasks:changed", () => load());
+      off = Events.On("tasks:changed", () => {
+        void load(); // load 内部已处理错误 (loadErr), 显式丢弃 Promise
+      });
     } catch {
       // 非 Wails 环境忽略。
     }
@@ -60,16 +62,18 @@
   );
 
   // 按本地日期分组 (最近在前; visible 已按 at 降序)。
-  // dayLabel 走 t(), $derived 跟踪语言切换自动重算。
+  // 分组 key 用稳定的 YYYY-MM-DD (切语言不变, {#each} 原地更新不重建 DOM);
+  // 展示文案 day 单独派生, dayLabel 走 t() 故语言切换时自动重算。
   const groups = $derived.by(() => {
-    const map = new Map<string, LogEntry[]>();
+    const map = new Map<string, { day: string; items: LogEntry[] }>();
     for (const l of visible) {
-      const key = dayLabel(l.at);
-      const arr = map.get(key);
-      if (arr) arr.push(l);
-      else map.set(key, [l]);
+      const d = new Date(l.at * 1000);
+      const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const g = map.get(dateKey);
+      if (g) g.items.push(l);
+      else map.set(dateKey, { day: dayLabel(l.at), items: [l] });
     }
-    return [...map.entries()].map(([day, items]) => ({ day, items }));
+    return [...map.entries()].map(([dateKey, g]) => ({ dateKey, day: g.day, items: g.items }));
   });
 
   function dayLabel(at: number): string {
@@ -158,7 +162,7 @@
       </div>
     {:else}
       <div class="px-5 py-4">
-        {#each groups as g (g.day)}
+        {#each groups as g (g.dateKey)}
           <div class="mb-1 mt-3 flex items-center gap-2 first:mt-0">
             <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g.day}</span>
             <span class="font-mono text-[10.5px] text-muted-foreground/60">{g.items.length}</span>

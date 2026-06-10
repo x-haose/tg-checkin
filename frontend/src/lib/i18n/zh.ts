@@ -17,6 +17,8 @@ export const zh = {
   "common.unknownError": "未知错误",
 
   // ---- 日期 ----
+  // 注意: date.monthDay / date.fullDate 的占位符两语言不同 (zh 用 {m}/{d}, en 用 {mm}/{dd}),
+  // 调用方必须同时传 y/m/d/mm/dd 全套参数 (见 view.ts formatMonthDay 与 logs 页 dayLabel)。
   "date.today": "今天",
   "date.tomorrow": "明天",
   "date.yesterday": "昨天",
@@ -196,6 +198,7 @@ export const zh = {
   "nt.wordsPlaceholder": "如 签到成功 / 打卡成功 / checked in",
   "nt.wordsHint": "子串匹配、忽略大小写; 回复常带名字/积分, 填核心词即可。",
   "nt.verifyNeedWords": "开启回执验证时请至少添加一个成功词",
+  "nt.timeInvalid": "签到时间格式应为 24 小时制 HH:mm (如 09:00 / 21:30)",
   "nt.saveEdit": "保存修改",
   "nt.create": "创建签到",
   "nt.updated": "已更新「{name}」",
@@ -238,6 +241,7 @@ export const zh = {
   "creds.hashPlaceholder": "32 位十六进制 · 留空 = 默认",
   "creds.bothOrNone": "app_id 与 api_hash 需同时填写, 或都留空以使用内置默认",
   "creds.applying": "应用中…",
+  "creds.saveApply": "保存并应用",
   "creds.okCustom": "已保存并应用自定义凭据",
   "creds.okDefault": "已恢复内置默认凭据",
   "creds.relogNote": "更换 app_id 后, 原登录可能失效需重新登录 (会自动回到登录页), 无需重启应用。",

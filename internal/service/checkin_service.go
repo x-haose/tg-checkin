@@ -50,6 +50,7 @@ func (s *CheckinService) SaveTask(t core.CheckinTask) error {
 	if existing, err := s.repo.Task(t.ID); err == nil {
 		t.Streak = existing.Streak
 		t.LastRunDate = existing.LastRunDate
+		t.LastSuccessDate = existing.LastSuccessDate // 漏继承会让编辑一次任务就把连续天数重数
 		t.Status = existing.Status
 		t.Enabled = existing.Enabled
 	} else if t.Status == "" {

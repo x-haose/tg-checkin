@@ -71,6 +71,19 @@
     if (w && !successWords.includes(w)) successWords = [...successWords, w];
     wordInput = "";
   }
+
+  // 24 小时制时间输入: 失焦时把 "9:5" / "2130" 规整为 "09:05" / "21:30";
+  // 不合法不动原值, 由 save() 的校验兜底。(不用原生 type=time —— 它跟随系统
+  // 12/24 小时偏好显示 AM/PM, 用户要求界面固定 24 小时制。)
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function normalizeTime() {
+    const raw = time.trim().replace(/[：.]/g, ":");
+    const m = raw.match(/^(\d{1,2}):?(\d{2})$/);
+    if (!m) return;
+    const hh = String(Number(m[1])).padStart(2, "0");
+    const candidate = `${hh}:${m[2]}`;
+    if (TIME_RE.test(candidate)) time = candidate;
+  }
   function removeWord(w: string) {
     successWords = successWords.filter((x) => x !== w);
   }
@@ -221,6 +234,12 @@
   async function save() {
     // 新建模式必须已选目标; 编辑模式目标来自 editTask。
     if (!isEdit && !selected) return;
+    normalizeTime();
+    if (!TIME_RE.test(time)) {
+      saveErr = t("nt.timeInvalid");
+      toast.error(saveErr);
+      return;
+    }
     // 开了回执验证就必须配成功词 (与后端校验一致, 前端先拦更快)。
     if (verify && successWords.length === 0) {
       saveErr = t("nt.verifyNeedWords");
@@ -450,7 +469,14 @@
         <div class="grid grid-cols-2 gap-4">
           <div class="flex flex-col gap-1.5">
             <span class="text-[11px] font-medium text-muted-foreground">{t("nt.timeLabel")}</span>
-            <input type="time" bind:value={time} class="rounded-lg border border-border bg-background px-3 py-2 font-mono text-[13px] outline-none focus:border-primary" />
+            <input
+              bind:value={time}
+              onblur={normalizeTime}
+              inputmode="numeric"
+              placeholder="09:00"
+              maxlength="5"
+              class="rounded-lg border border-border bg-background px-3 py-2 font-mono text-[13px] outline-none focus:border-primary"
+            />
           </div>
           <div class="flex flex-col gap-1.5">
             <span class="text-[11px] font-medium text-muted-foreground">{t("nt.langLabel")}</span>
@@ -515,10 +541,10 @@
                   {/each}
                 </div>
               {/if}
+              <!-- 不在 onblur 提交: 点"保存"会先触发失焦, 把没敲完的词偷偷加进去 -->
               <input
                 bind:value={wordInput}
                 onkeydown={onWordKey}
-                onblur={addWord}
                 placeholder={t("nt.wordsPlaceholder")}
                 class="rounded-lg border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-primary"
               />

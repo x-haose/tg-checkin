@@ -110,9 +110,9 @@
     } catch (e) {
       toast.error(t("tasks.checkinError", { name: task.name, msg: errMsg(e) }));
     } finally {
-      const next = new Set(runningLocal);
-      next.delete(task.id);
-      runningLocal = next;
+      const remaining = new Set(runningLocal);
+      remaining.delete(task.id);
+      runningLocal = remaining;
     }
   }
 
