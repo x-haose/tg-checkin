@@ -71,12 +71,7 @@ func dataDir() string {
 	if err != nil {
 		log.Fatalf("UserConfigDir: %v", err)
 	}
-	// 新目录优先; 兼容尚未迁移的旧目录 (主程序首次启动时才会自动迁移)。
-	newDir := filepath.Join(d, "TG Checkin")
-	if _, err := os.Stat(newDir); err == nil {
-		return newDir
-	}
-	return filepath.Join(d, "CheckMate")
+	return filepath.Join(d, "TG Checkin")
 }
 
 func mustRead[T any](path string) T {

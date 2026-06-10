@@ -207,7 +207,6 @@ func dataPath(name string) string {
 	if err != nil {
 		dir = "."
 	}
-	migrateLegacyDataDir(dir)
 	dir = filepath.Join(dir, "TG Checkin")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Fatalf("创建数据目录失败: %v", err)
@@ -215,27 +214,8 @@ func dataPath(name string) string {
 	return filepath.Join(dir, name)
 }
 
-// migrateLegacyDataDir 把旧品牌名 CheckMate 的数据目录迁移到 TG Checkin
-// (应用改名, 2026-06)。仅在旧目录存在且新目录尚不存在时整体改名,
-// 登录态/任务库/头像缓存无缝带过去; 失败不致命 (会以全新目录启动, 旧数据保留原地)。
-func migrateLegacyDataDir(base string) {
-	oldDir := filepath.Join(base, "CheckMate")
-	newDir := filepath.Join(base, "TG Checkin")
-	if _, err := os.Stat(newDir); err == nil {
-		return // 新目录已存在, 不动
-	}
-	if _, err := os.Stat(oldDir); err != nil {
-		return // 没有旧数据
-	}
-	if err := os.Rename(oldDir, newDir); err != nil {
-		log.Printf("[migrate] 数据目录迁移失败 (将以全新目录启动): %v", err)
-	} else {
-		log.Printf("[migrate] 数据目录已迁移: %s → %s", oldDir, newDir)
-	}
-}
-
 // dbPath 返回 SQLite 数据库文件路径。
-func dbPath() string { return dataPath("checkmate.db") }
+func dbPath() string { return dataPath("tg-checkin.db") }
 
 // 编译期断言: 各实现满足 core 端口接口。
 var (
