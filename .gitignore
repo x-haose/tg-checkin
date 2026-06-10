@@ -23,7 +23,7 @@ Thumbs.db
 # Go —— 编译产物 / 测试二进制
 # ─────────────────────────────────────────────
 /avtest
-/checkmate
+/tg-checkin
 *.test
 *.out
 coverage.*
@@ -50,7 +50,7 @@ frontend/bindings/
 
 # ─────────────────────────────────────────────
 # 运行时数据 / 敏感文件
-# 正常落在 ~/Library/Application Support/CheckMate，不应进仓库；
+# 正常落在 ~/Library/Application Support/TG Checkin，不应进仓库；
 # 此处为防御性忽略，避免测试或软链时误提交登录态/凭据。
 # ─────────────────────────────────────────────
 *.db

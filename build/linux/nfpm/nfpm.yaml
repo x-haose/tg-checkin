@@ -3,7 +3,7 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "checkmate"
+name: "tg-checkin"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
@@ -17,12 +17,12 @@ license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/checkmate"
-    dst: "/usr/local/bin/checkmate"
+  - src: "./bin/tg-checkin"
+    dst: "/usr/local/bin/tg-checkin"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/checkmate.png"
-  - src: "./build/linux/checkmate.desktop"
-    dst: "/usr/share/applications/checkmate.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/tg-checkin.png"
+  - src: "./build/linux/tg-checkin.desktop"
+    dst: "/usr/share/applications/tg-checkin.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

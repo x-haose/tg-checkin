@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  CheckMate 设计令牌 · 精致暗色仪表盘方向
+  TG Checkin 设计令牌 · 精致暗色仪表盘方向
   中性盘: zinc 偏冷; 主强调: 紫 (violet #7c6cff)
   数值用 oklch, 与 design-mockups/dark-dashboard.html 对齐。
 */

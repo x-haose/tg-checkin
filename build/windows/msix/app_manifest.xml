@@ -8,13 +8,13 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="com.haose.checkmate"
+    Name="com.haose.tgcheckin"
     Publisher="CN=haose"
     Version="0.1.0.0" 
     ProcessorArchitecture="arm64" />
   
   <Properties>
-    <DisplayName>CheckMate</DisplayName>
+    <DisplayName>TG Checkin</DisplayName>
     <PublisherDisplayName>haose</PublisherDisplayName>
     <Description>Telegram 群组/机器人定时自动签到</Description>
     <Logo>Assets\StoreLogo.png</Logo>
@@ -29,9 +29,9 @@
   </Resources>
   
   <Applications>
-    <Application Id="com.haose.checkmate" Executable="checkmate" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="com.haose.tgcheckin" Executable="tg-checkin" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="CheckMate"
+        DisplayName="TG Checkin"
         Description="Telegram 群组/机器人定时自动签到"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       
       <Extensions>
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="checkmate" />
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="tg-checkin" />
         
         
       </Extensions>

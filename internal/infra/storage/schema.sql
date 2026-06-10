@@ -1,4 +1,4 @@
--- CheckMate 数据库结构 —— 唯一真相。
+-- TG Checkin 数据库结构 —— 唯一真相。
 -- 1) 给人看: 这里就是当前完整表结构。
 -- 2) 给 sqlc 读: sqlc.yaml 的 schema 指向本文件, 据此生成强类型代码。
 -- 3) 给应用用: 启动时幂等执行 (CREATE ... IF NOT EXISTS) 完成建表。

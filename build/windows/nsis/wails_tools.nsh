@@ -5,13 +5,13 @@
 !include "FileFunc.nsh"
 
 !ifndef INFO_PROJECTNAME
-    !define INFO_PROJECTNAME "checkmate"
+    !define INFO_PROJECTNAME "tg-checkin"
 !endif
 !ifndef INFO_COMPANYNAME
     !define INFO_COMPANYNAME "haose"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "CheckMate"
+    !define INFO_PRODUCTNAME "TG Checkin"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.1.0"

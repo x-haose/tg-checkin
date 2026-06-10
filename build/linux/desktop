@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=CheckMate
+Name=TG Checkin
 Comment=Telegram 群组/机器人定时自动签到
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/checkmate %u
+Exec=/usr/local/bin/tg-checkin %u
 Terminal=false
 Type=Application
-Icon=checkmate
+Icon=tg-checkin
 Categories=Utility;
-StartupWMClass=checkmate
+StartupWMClass=tg-checkin
 
  

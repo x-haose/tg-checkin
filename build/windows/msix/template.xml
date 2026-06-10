@@ -8,13 +8,13 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="checkmate"
+        Path="tg-checkin"
         Arguments=""
-        InstallLocation="C:\Program Files\haose\CheckMate">
+        InstallLocation="C:\Program Files\haose\TG Checkin">
     </Installer>
     <PackageInformation
-        PackageName="CheckMate"
-        PackageDisplayName="CheckMate"
+        PackageName="TG Checkin"
+        PackageDisplayName="TG Checkin"
         PublisherName="CN=haose"
         PublisherDisplayName="haose"
         Version="0.1.0.0"
@@ -25,10 +25,10 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="com.haose.checkmate"
+                Id="com.haose.tgcheckin"
                 Description="Telegram 群组/机器人定时自动签到"
-                DisplayName="CheckMate"
-                ExecutableName="checkmate"
+                DisplayName="TG Checkin"
+                ExecutableName="tg-checkin"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>CheckMate</DisplayName>
+            <DisplayName>TG Checkin</DisplayName>
             <PublisherDisplayName>haose</PublisherDisplayName>
             <Description>Telegram 群组/机器人定时自动签到</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="checkmate.msix" />
+    <SaveLocation PackagePath="tg-checkin.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>
