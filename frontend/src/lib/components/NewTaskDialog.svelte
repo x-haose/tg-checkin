@@ -72,16 +72,16 @@
     wordInput = "";
   }
 
-  // 24 小时制时间输入: 失焦时把 "9:5" / "2130" 规整为 "09:05" / "21:30";
+  // 24 小时制时间输入: 失焦时把 "9:5" / "930" / "2130" 规整为 "09:05" / "09:30" / "21:30";
   // 不合法不动原值, 由 save() 的校验兜底。(不用原生 type=time —— 它跟随系统
-  // 12/24 小时偏好显示 AM/PM, 用户要求界面固定 24 小时制。)
+  // 12/24 小时偏好显示 AM/PM, 界面固定 24 小时制。)
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   function normalizeTime() {
     const raw = time.trim().replace(/[：.]/g, ":");
-    const m = raw.match(/^(\d{1,2}):?(\d{2})$/);
+    // 带冒号: 时/分各允许 1-2 位; 纯数字: 末两位作分钟。
+    const m = raw.match(/^(\d{1,2}):(\d{1,2})$/) ?? raw.match(/^(\d{1,2})(\d{2})$/);
     if (!m) return;
-    const hh = String(Number(m[1])).padStart(2, "0");
-    const candidate = `${hh}:${m[2]}`;
+    const candidate = `${m[1].padStart(2, "0")}:${m[2].padStart(2, "0")}`;
     if (TIME_RE.test(candidate)) time = candidate;
   }
   function removeWord(w: string) {
