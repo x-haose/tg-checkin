@@ -1,4 +1,4 @@
-// avtest 是一个独立的头像下载排障脚本: 复用 CheckMate 现有 session/代理/API 凭据,
+// avtest 是一个独立的头像下载排障脚本: 复用 TG Checkin 现有 session/代理/API 凭据,
 // 单线程、不限并发、开 Debug、给足超时, 逐个尝试下载"尚无清晰版"的会话头像,
 // 打印每一步的拨号地址/鉴权迁移/拉块耗时, 用于 100% 定位次级 DC(DC1) 清晰头像为何超时。
 //
@@ -70,6 +70,11 @@ func dataDir() string {
 	d, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatalf("UserConfigDir: %v", err)
+	}
+	// 新目录优先; 兼容尚未迁移的旧目录 (主程序首次启动时才会自动迁移)。
+	newDir := filepath.Join(d, "TG Checkin")
+	if _, err := os.Stat(newDir); err == nil {
+		return newDir
 	}
 	return filepath.Join(d, "CheckMate")
 }
