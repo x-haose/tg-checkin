@@ -96,7 +96,12 @@
   <!-- 账号 (点击展开弹层; 多账号切换的入口) -->
   <div class="relative mb-4">
     <button
-      onclick={() => (acctOpen = !acctOpen)}
+      onclick={() => {
+        acctOpen = !acctOpen;
+        // 打开时后台刷新列表: 启动时拉取可能早于 TG 连上 (身份探测超时留下"未登录"快照),
+        // 此刻客户端已就绪, 重拉即可补全姓名/手机号。
+        if (acctOpen) void app.loadAccounts();
+      }}
       class="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left transition-colors hover:bg-accent"
     >
       <div class="grid size-7 place-items-center rounded-full bg-gradient-to-br from-orange-400 to-amber-300 text-xs font-semibold text-zinc-900">
