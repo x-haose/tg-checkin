@@ -66,12 +66,26 @@ func (sp storedPeer) inputPeer() tg.InputPeerClass {
 	return nil
 }
 
-func dataDir() string {
+func rootDir() string {
 	d, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatalf("UserConfigDir: %v", err)
 	}
 	return filepath.Join(d, "TG Checkin")
+}
+
+func dataDir() string {
+	root := rootDir()
+	// 多账号布局: session/peers/avatars 在 accounts/<id>/ 下, 取第一个账号目录。
+	entries, err := os.ReadDir(filepath.Join(root, "accounts"))
+	if err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				return filepath.Join(root, "accounts", e.Name())
+			}
+		}
+	}
+	return root // 旧布局兜底
 }
 
 func mustRead[T any](path string) T {
@@ -113,9 +127,10 @@ func main() {
 		only, _ = strconv.ParseInt(os.Args[2], 10, 64)
 	}
 
-	dir := dataDir()
-	px := mustRead[proxyConf](filepath.Join(dir, "proxy.json"))
-	api := mustRead[apiConf](filepath.Join(dir, "apicreds.json"))
+	// 多账号布局: 代理/API 凭据是应用级 (根目录), session/peers/avatars 是账号级 (账号目录)。
+	root, dir := rootDir(), dataDir()
+	px := mustRead[proxyConf](filepath.Join(root, "proxy.json"))
+	api := mustRead[apiConf](filepath.Join(root, "apicreds.json"))
 	peers := mustRead[[]storedPeer](filepath.Join(dir, "peers.json"))
 	avatarsDir := filepath.Join(dir, "avatars")
 	sessionPath := filepath.Join(dir, "session.json")

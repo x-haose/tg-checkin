@@ -333,6 +333,17 @@ func (s *SQLite) DeleteStoredAccount(id string) error {
 	return nil
 }
 
+// BackfillAccountID 把 account_id 仍为空的任务与日志归属到指定账号 (单账号→多账号迁移用)。
+func (s *SQLite) BackfillAccountID(accountID string) error {
+	if err := s.q.BackfillTasksAccount(context.Background(), accountID); err != nil {
+		return fmt.Errorf("回填任务账号失败: %w", err)
+	}
+	if err := s.q.BackfillLogsAccount(context.Background(), accountID); err != nil {
+		return fmt.Errorf("回填日志账号失败: %w", err)
+	}
+	return nil
+}
+
 // SeedIfEmpty 在库为空时写入示例数据 (开发期便利, 生产可不调用)。
 func (s *SQLite) SeedIfEmpty() error {
 	n, err := s.q.CountTasks(context.Background())

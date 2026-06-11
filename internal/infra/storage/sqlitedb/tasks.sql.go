@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const backfillTasksAccount = `-- name: BackfillTasksAccount :exec
+UPDATE tasks SET account_id = ? WHERE account_id = ''
+`
+
+func (q *Queries) BackfillTasksAccount(ctx context.Context, accountID string) error {
+	_, err := q.db.ExecContext(ctx, backfillTasksAccount, accountID)
+	return err
+}
+
 const countTasks = `-- name: CountTasks :one
 SELECT COUNT(*) FROM tasks
 `

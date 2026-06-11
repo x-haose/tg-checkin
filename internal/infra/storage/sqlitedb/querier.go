@@ -10,6 +10,8 @@ import (
 
 type Querier interface {
 	AppendLog(ctx context.Context, arg AppendLogParams) error
+	BackfillLogsAccount(ctx context.Context, accountID string) error
+	BackfillTasksAccount(ctx context.Context, accountID string) error
 	CountTasks(ctx context.Context) (int64, error)
 	DailyRuns(ctx context.Context, since int64) ([]DailyRunsRow, error)
 	DailyRunsByAccount(ctx context.Context, arg DailyRunsByAccountParams) ([]DailyRunsByAccountRow, error)

@@ -1,5 +1,11 @@
 package core
 
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+)
+
 // DialogKind 区分一个会话是群组、频道还是机器人。
 type DialogKind string
 
@@ -58,4 +64,13 @@ type StoredAccount struct {
 	Phone       string `json:"phone"`
 	DisplayName string `json:"displayName"`
 	CreatedAt   int64  `json:"createdAt"` // Unix 秒
+}
+
+// NewAccountID 生成一个账号 ID (16 字节随机 hex), 也是账号数据目录名 (accounts/<id>/)。
+func NewAccountID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("随机数生成失败: %v", err)) // crypto/rand 失败属系统级故障
+	}
+	return hex.EncodeToString(b)
 }

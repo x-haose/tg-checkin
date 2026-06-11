@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -33,6 +34,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// 单账号 → 多账号布局迁移 (一次性, 幂等): 根目录散落的 session/peers/dialogs/avatars
+	// 整体搬进 accounts/<id>/, 既有任务/日志归属该账号。
+	if id, migrated, err := storage.MigrateToAccountsLayout(dataPath(""), repo); err != nil {
+		log.Fatalf("多账号布局迁移失败: %v", err)
+	} else if migrated {
+		log.Printf("[migrate] 已迁移到多账号布局, 主账号=%s", id)
+	}
+	// 主账号: accounts 表首个; 全新安装则生成占位 (登录成功后由上层补全身份信息)。
+	primaryID, err := ensurePrimaryAccount(repo)
+	if err != nil {
+		log.Fatal(err)
+	}
 	// 应用级上下文; 取消时停止调度与 TG 客户端。
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -50,7 +63,8 @@ func main() {
 	// 应用级界面偏好 (语言等)。
 	settingsStore := config.NewFileSettingsStore(dataPath("settings.json"))
 
-	tg := newTgClient(ctx, credStore, proxyURL)
+	sessionPath := dataPath(filepath.Join("accounts", primaryID, "session.json"))
+	tg := newTgClient(ctx, credStore, proxyURL, sessionPath)
 	scheduler := core.NewScheduler(repo, tg)
 
 	// ---- 创建应用并注册前端可调用的 Service ----
@@ -176,12 +190,12 @@ func avatarMiddleware(tg core.TgClient) application.Middleware {
 
 // newTgClient 创建真实 Telegram 客户端 (gotd)。
 // 凭据优先级: 用户自定义 (配置文件) > 环境变量 TGCHECKIN_API_* > 内置默认。
-func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL string) core.TgClient {
+func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL, sessionPath string) core.TgClient {
 	// 1) 用户在设置里保存的自定义凭据 (最高优先级)。
 	if c, err := credStore.GetCredentials(); err == nil && c.IsCustom() {
 		appID, appHash := c.Resolve()
 		log.Printf("[tg] 接入 Telegram (gotd), app_id=%d (自定义), proxy=%t", appID, proxyURL != "")
-		return telegram.NewGoTD(ctx, appID, appHash, dataPath("session.json"), proxyURL)
+		return telegram.NewGoTD(ctx, appID, appHash, sessionPath, proxyURL)
 	}
 
 	// 2) 环境变量覆盖; 3) 内置默认。
@@ -198,7 +212,25 @@ func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL s
 		appHash = v
 	}
 	log.Printf("[tg] 接入 Telegram (gotd), app_id=%d, proxy=%t", appID, proxyURL != "")
-	return telegram.NewGoTD(ctx, appID, appHash, dataPath("session.json"), proxyURL)
+	return telegram.NewGoTD(ctx, appID, appHash, sessionPath, proxyURL)
+}
+
+// ensurePrimaryAccount 返回主账号 ID: accounts 表首个; 空表 (全新安装) 时生成占位入库。
+// 占位账号的 phone/display_name 为空, 登录成功后补全; 其目录承载登录流程的 session。
+func ensurePrimaryAccount(repo *storage.SQLite) (string, error) {
+	accs, err := repo.StoredAccounts()
+	if err != nil {
+		return "", fmt.Errorf("读取账号列表失败: %w", err)
+	}
+	if len(accs) > 0 {
+		return accs[0].ID, nil
+	}
+	id := core.NewAccountID()
+	if err := repo.SaveStoredAccount(core.StoredAccount{ID: id, CreatedAt: time.Now().Unix()}); err != nil {
+		return "", fmt.Errorf("创建占位账号失败: %w", err)
+	}
+	log.Printf("[account] 全新安装, 创建主账号 %s", id)
+	return id, nil
 }
 
 // dataPath 返回 <用户配置目录>/TG Checkin/<name>, 并确保目录存在。

@@ -14,8 +14,9 @@ import (
 
 // Stub 是 core.TgClient 的假实现, 仅用于开发联调。
 type Stub struct {
-	mu      sync.Mutex
-	account core.Account
+	mu        sync.Mutex
+	account   core.Account
+	onMessage func(core.IncomingMessage)
 }
 
 // NewStub 创建一个未登录的桩客户端。
@@ -91,7 +92,15 @@ func (s *Stub) SendMessage(ctx context.Context, peerID int64, topicID int, text 
 }
 
 func (s *Stub) SubscribeMessages(fn func(core.IncomingMessage)) {
-	// 桩: 不推送消息。真实实现接 gotd 更新流。
+	// 桩: 记住回调, 供测试用 EmitIncoming 注入消息。
+	s.onMessage = fn
+}
+
+// EmitIncoming 触发一条模拟的对端新消息 (测试用)。
+func (s *Stub) EmitIncoming(ev core.IncomingMessage) {
+	if s.onMessage != nil {
+		s.onMessage(ev)
+	}
 }
 
 func (s *Stub) RecentIncoming(ctx context.Context, peerID int64, sinceUnix int64) ([]core.IncomingMessage, error) {

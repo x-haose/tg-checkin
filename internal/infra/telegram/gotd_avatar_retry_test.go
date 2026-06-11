@@ -11,13 +11,13 @@ func TestClearRetryBackoff(t *testing.T) {
 		count int
 		want  time.Duration
 	}{
-		{0, 30 * time.Second},  // 防御: <1 归一到 1
-		{1, 30 * time.Second},  // 首次失败: 30s 后可重试
-		{2, 60 * time.Second},  // 翻倍
-		{3, 120 * time.Second}, // 翻倍
-		{6, 16 * time.Minute},  // 30s<<5
-		{7, 30 * time.Minute},  // 30s<<6 = 32min → 封顶
-		{10, 30 * time.Minute}, // 封顶
+		{0, 30 * time.Second},   // 防御: <1 归一到 1
+		{1, 30 * time.Second},   // 首次失败: 30s 后可重试
+		{2, 60 * time.Second},   // 翻倍
+		{3, 120 * time.Second},  // 翻倍
+		{6, 16 * time.Minute},   // 30s<<5
+		{7, 30 * time.Minute},   // 30s<<6 = 32min → 封顶
+		{10, 30 * time.Minute},  // 封顶
 		{100, 30 * time.Minute}, // 大数也不溢出, 仍封顶
 	}
 	for _, tt := range tests {

@@ -40,6 +40,15 @@ func (q *Queries) AppendLog(ctx context.Context, arg AppendLogParams) error {
 	return err
 }
 
+const backfillLogsAccount = `-- name: BackfillLogsAccount :exec
+UPDATE run_logs SET account_id = ? WHERE account_id = ''
+`
+
+func (q *Queries) BackfillLogsAccount(ctx context.Context, accountID string) error {
+	_, err := q.db.ExecContext(ctx, backfillLogsAccount, accountID)
+	return err
+}
+
 const dailyRuns = `-- name: DailyRuns :many
 SELECT
     CAST(strftime('%Y-%m-%d', at, 'unixepoch', 'localtime') AS TEXT) AS day,

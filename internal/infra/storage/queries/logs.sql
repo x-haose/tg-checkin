@@ -53,3 +53,6 @@ FROM run_logs
 WHERE at >= sqlc.arg(since) AND ok = 1
   AND account_id = sqlc.arg(account_id)
 GROUP BY day;
+
+-- name: BackfillLogsAccount :exec
+UPDATE run_logs SET account_id = ? WHERE account_id = '';

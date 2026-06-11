@@ -640,6 +640,24 @@ func (g *GoTD) startRun() {
 	}()
 }
 
+// Close 停止该客户端的连接循环并等待退出 (移除账号时用)。
+// 与 app 退出 (appCtx 取消) 不同, Close 只终结这一个客户端实例。
+func (g *GoTD) Close() {
+	g.mu.Lock()
+	cancel, done := g.runCancel, g.runDone
+	g.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			log.Printf("[tg] Close: 等待连接循环退出超时 (继续)")
+		}
+	}
+}
+
 // SetProxy 切换代理并重连 (空串 = 直连), 阻塞等待连接结果并返回。
 // 返回 nil 表示已连上 Telegram; 否则为连接失败/超时, 供前端反馈。
 func (g *GoTD) SetProxy(ctx context.Context, proxyURL string) error {

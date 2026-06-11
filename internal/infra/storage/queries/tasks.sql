@@ -47,3 +47,6 @@ DELETE FROM tasks WHERE id = ?;
 
 -- name: CountTasks :one
 SELECT COUNT(*) FROM tasks;
+
+-- name: BackfillTasksAccount :exec
+UPDATE tasks SET account_id = ? WHERE account_id = '';
