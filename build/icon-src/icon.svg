@@ -1,48 +1,60 @@
 <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <!-- TG Checkin 应用图标 (母版 1024)
-       构图: 紫渐变圆角方块 + 白色纸飞机, 尾迹勾出 ✓ (TG 纸飞机 × 签到对勾)。
-       关键几何: 对勾上扬段方向 = 飞机航向 (-32°), 尾迹与飞行一体。
-       规范: macOS Big Sur 风格, 824 内容方块居中, 四周 100 透明边距, 底部柔影。 -->
+  <!-- F1. 玻璃霓虹邮票: 暗夜底 + 半透明玻璃邮票(发光圆点锯齿边) + 霓虹飞机 + 发光邮戳 -->
   <defs>
-    <!-- 底: 左上深紫 → 右下亮紫 -->
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4E3DD8"/>
-      <stop offset="1" stop-color="#A78BFA"/>
+    <radialGradient id="bg" cx="0.5" cy="0.18" r="1.1">
+      <stop offset="0" stop-color="#2A2150"/>
+      <stop offset="0.55" stop-color="#17112E"/>
+      <stop offset="1" stop-color="#0C0918"/>
+    </radialGradient>
+    <linearGradient id="planeN" gradientUnits="userSpaceOnUse" x1="300" y1="480" x2="660" y2="200">
+      <stop offset="0" stop-color="#8F7BFF"/>
+      <stop offset="1" stop-color="#4DD7FE"/>
     </linearGradient>
-    <!-- 顶部光泽 -->
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-    <!-- 尾迹: 起笔淡 → 收笔实 (沿对勾上扬方向) -->
-    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="244" y1="510" x2="647" y2="477">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.50"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.95"/>
-    </linearGradient>
-    <clipPath id="squircle">
-      <rect x="100" y="100" width="824" height="824" rx="186"/>
-    </clipPath>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="14" stdDeviation="26" flood-color="#000000" flood-opacity="0.35"/>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="26" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="22" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowSoft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-
-  <!-- 底板 + 投影 -->
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#shadow)"/>
-
-  <g clip-path="url(#squircle)">
-    <!-- 顶部光泽弧 -->
-    <rect x="100" y="100" width="824" height="380" fill="url(#sheen)"/>
-
-    <!-- 尾迹 ✓: 左臂下探 → 谷底 → 沿飞机航向 (-32°) 上扬收笔于机尾 -->
-    <path d="M 244 510 L 376 645 L 622 493" fill="none"
-          stroke="url(#trail)" stroke-width="78"
-          stroke-linecap="round" stroke-linejoin="round"/>
-
-    <!-- 纸飞机 (航向 -32°), 上翼纯白 / 下翼 85% 白做折纸立体感 -->
-    <g transform="translate(711 437) rotate(-32) scale(1.25)">
-      <path d="M 120 0 L -80 -52 L -48 0 Z" fill="#ffffff"/>
-      <path d="M 120 0 L -48 0 L -80 52 Z" fill="#ffffff" fill-opacity="0.82"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#sh)"/>
+  <g clip-path="url(#sq)">
+    <!-- 玻璃邮票 -->
+    <g transform="translate(244 200) rotate(-7)">
+      <rect x="0" y="0" width="540" height="660" rx="14" fill="#ffffff" fill-opacity="0.07"/>
+      <!-- 锯齿边: 发光圆点虚线 -->
+      <rect x="0" y="0" width="540" height="660" rx="14" fill="none" stroke="#A78BFA" stroke-opacity="0.9"
+            stroke-width="13" stroke-dasharray="1 46" stroke-linecap="round" filter="url(#glowSoft)"/>
+      <!-- 内框细线 -->
+      <rect x="40" y="40" width="460" height="580" fill="none" stroke="#A78BFA" stroke-opacity="0.28" stroke-width="4"/>
+      <!-- 霓虹飞机 -->
+      <g filter="url(#glow)">
+        <g transform="translate(252 250) scale(0.62) translate(-507 -498)">
+          <path d="M 714 316 Q 786 290 776 352 Q 706 512 588 642 Q 548 706 504 668 L 458 592 L 628 436 L 436 550 L 274 524 Q 228 516 256 484 Z" fill="url(#planeN)"/>
+        </g>
+      </g>
+      <!-- 票面线条 -->
+      <rect x="84" y="500" width="190" height="14" rx="7" fill="#A78BFA" fill-opacity="0.3"/>
+      <rect x="84" y="538" width="120" height="14" rx="7" fill="#A78BFA" fill-opacity="0.2"/>
+    </g>
+    <!-- 发光邮戳 -->
+    <g transform="translate(660 656) rotate(8)" filter="url(#glowSoft)">
+      <circle r="142" fill="none" stroke="#FF5C8A" stroke-width="16" stroke-dasharray="4 13" stroke-linecap="round" stroke-opacity="0.95"/>
+      <circle r="106" fill="none" stroke="#FF5C8A" stroke-width="9" stroke-opacity="0.95"/>
+      <path d="M -48 6 L -12 42 L 54 -36" fill="none" stroke="#FF5C8A" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- 星点 -->
+    <g fill="#ffffff">
+      <circle cx="220" cy="232" r="6" opacity="0.6"/>
+      <circle cx="830" cy="300" r="5" opacity="0.45"/>
+      <circle cx="170" cy="760" r="5" opacity="0.35"/>
+      <circle cx="860" cy="800" r="4" opacity="0.4"/>
     </g>
   </g>
 </svg>
