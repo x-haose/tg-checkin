@@ -50,3 +50,12 @@ type Account struct {
 	Phone       string     `json:"phone"`
 	DisplayName string     `json:"displayName"`
 }
+
+// StoredAccount 是 accounts 表里的一个已添加账号 (多账号身份列表)。
+// ID 是应用生成的 UUID, 也是该账号数据目录名 (accounts/<id>/), 一次生成永不变。
+type StoredAccount struct {
+	ID          string `json:"id"`
+	Phone       string `json:"phone"`
+	DisplayName string `json:"displayName"`
+	CreatedAt   int64  `json:"createdAt"` // Unix 秒
+}

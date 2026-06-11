@@ -5,26 +5,27 @@
 package sqlitedb
 
 type Account struct {
-	ID          int64
-	Stage       string
-	UserID      int64
+	ID          string
 	Phone       string
 	DisplayName string
+	CreatedAt   int64
 }
 
 type RunLog struct {
-	ID      int64
-	TaskID  string
-	At      int64
-	Kind    string
-	Ok      int64
-	Message string
-	Reply   string
-	Err     string
+	ID        int64
+	TaskID    string
+	AccountID string
+	At        int64
+	Kind      string
+	Ok        int64
+	Message   string
+	Reply     string
+	Err       string
 }
 
 type Task struct {
 	ID              string
+	AccountID       string
 	PeerID          int64
 	Title           string
 	Username        string

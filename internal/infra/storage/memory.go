@@ -16,16 +16,16 @@ var ErrNotFound = errors.New("记录不存在")
 
 // Memory 是线程安全的内存仓库。
 type Memory struct {
-	mu      sync.RWMutex
-	tasks   map[string]core.CheckinTask
-	order   []string // 维持插入顺序, 列表稳定
-	logs    []core.RunLog
-	account core.Account
+	mu       sync.RWMutex
+	tasks    map[string]core.CheckinTask
+	order    []string // 维持插入顺序, 列表稳定
+	logs     []core.RunLog
+	accounts []core.StoredAccount
 }
 
 // NewMemory 创建内存仓库并填充示例数据 (开发期占位, 接入真实 TG 后移除 seed)。
 func NewMemory() *Memory {
-	m := &Memory{tasks: map[string]core.CheckinTask{}, account: core.Account{Stage: core.StageLoggedOut}}
+	m := &Memory{tasks: map[string]core.CheckinTask{}}
 	for _, t := range seed() {
 		m.tasks[t.ID] = t
 		m.order = append(m.order, t.ID)
@@ -100,14 +100,18 @@ func (m *Memory) Logs(taskID string) ([]core.RunLog, error) {
 	return out, nil
 }
 
-func (m *Memory) RecentLogs(limit int) ([]core.LogEntry, error) {
+func (m *Memory) RecentLogs(accountID string, limit int) ([]core.LogEntry, error) {
 	if limit <= 0 {
 		limit = 100
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	sorted := make([]core.RunLog, len(m.logs))
-	copy(sorted, m.logs)
+	sorted := make([]core.RunLog, 0, len(m.logs))
+	for _, l := range m.logs {
+		if accountID == "" || l.AccountID == accountID {
+			sorted = append(sorted, l)
+		}
+	}
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At > sorted[j].At })
 	if len(sorted) > limit {
 		sorted = sorted[:limit]
@@ -122,12 +126,15 @@ func (m *Memory) RecentLogs(limit int) ([]core.LogEntry, error) {
 	return out, nil
 }
 
-func (m *Memory) DailyStats(sinceUnix int64) ([]core.DayStat, error) {
+func (m *Memory) DailyStats(accountID string, sinceUnix int64) ([]core.DayStat, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	byDay := map[string]*core.DayStat{}
 	for _, l := range m.logs {
 		if l.At < sinceUnix {
+			continue
+		}
+		if accountID != "" && l.AccountID != accountID {
 			continue
 		}
 		day := time.Unix(l.At, 0).Format("2006-01-02")
@@ -149,15 +156,64 @@ func (m *Memory) DailyStats(sinceUnix int64) ([]core.DayStat, error) {
 	return out, nil
 }
 
-func (m *Memory) Account() (core.Account, error) {
+func (m *Memory) TasksByAccount(accountID string) ([]core.CheckinTask, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.account, nil
+	out := make([]core.CheckinTask, 0, len(m.order))
+	for _, id := range m.order {
+		if t := m.tasks[id]; t.AccountID == accountID {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }
 
-func (m *Memory) SaveAccount(a core.Account) error {
+func (m *Memory) DeleteTasksByAccount(accountID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.account = a
+	kept := m.order[:0]
+	for _, id := range m.order {
+		if m.tasks[id].AccountID == accountID {
+			delete(m.tasks, id)
+		} else {
+			kept = append(kept, id)
+		}
+	}
+	m.order = kept
+	return nil
+}
+
+// ---- 多账号身份列表 ----
+
+func (m *Memory) StoredAccounts() ([]core.StoredAccount, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]core.StoredAccount, len(m.accounts))
+	copy(out, m.accounts)
+	return out, nil
+}
+
+func (m *Memory) SaveStoredAccount(a core.StoredAccount) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, x := range m.accounts {
+		if x.ID == a.ID {
+			m.accounts[i] = a
+			return nil
+		}
+	}
+	m.accounts = append(m.accounts, a)
+	return nil
+}
+
+func (m *Memory) DeleteStoredAccount(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, x := range m.accounts {
+		if x.ID == id {
+			m.accounts = append(m.accounts[:i], m.accounts[i+1:]...)
+			return nil
+		}
+	}
 	return nil
 }

@@ -102,7 +102,7 @@ func (s *CheckinService) RecentLogs(limit int) ([]core.LogEntry, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	return s.repo.RecentLogs(limit)
+	return s.repo.RecentLogs("", limit)
 }
 
 // History 返回最近 days 天按天聚合的签到统计 (概览热力图用)。
@@ -111,7 +111,7 @@ func (s *CheckinService) History(days int) ([]core.DayStat, error) {
 		days = 14
 	}
 	since := time.Now().AddDate(0, 0, -days).Unix()
-	return s.repo.DailyStats(since)
+	return s.repo.DailyStats("", since)
 }
 
 // TodayProgress 统计当日已完成 / 启用总数。

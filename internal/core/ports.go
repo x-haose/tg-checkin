@@ -10,21 +10,26 @@ type IncomingMessage struct {
 }
 
 // Repository 是持久化端口。infra/storage 提供实现 (内存 → 后续 SQLite)。
+// 账号过滤约定: accountID 传空串 = 不过滤 (单账号兼容期 / 调度器全局视角)。
 type Repository interface {
 	Tasks() ([]CheckinTask, error)
+	TasksByAccount(accountID string) ([]CheckinTask, error)
 	Task(id string) (CheckinTask, error)
 	SaveTask(t CheckinTask) error
 	DeleteTask(id string) error
+	DeleteTasksByAccount(accountID string) error
 
 	AppendLog(l RunLog) error
 	Logs(taskID string) ([]RunLog, error)
-	// RecentLogs 返回全局最近 limit 条执行记录 (跨任务, 带任务标题, 最近在前)。
-	RecentLogs(limit int) ([]LogEntry, error)
+	// RecentLogs 返回最近 limit 条执行记录 (跨任务, 带任务标题, 最近在前)。
+	RecentLogs(accountID string, limit int) ([]LogEntry, error)
 	// DailyStats 返回 sinceUnix 之后按天聚合的执行统计。
-	DailyStats(sinceUnix int64) ([]DayStat, error)
+	DailyStats(accountID string, sinceUnix int64) ([]DayStat, error)
 
-	Account() (Account, error)
-	SaveAccount(a Account) error
+	// 多账号身份列表 (accounts 表)。登录态不入库, 一律实时探测 TG 客户端。
+	StoredAccounts() ([]StoredAccount, error)
+	SaveStoredAccount(a StoredAccount) error
+	DeleteStoredAccount(id string) error
 }
 
 // TgClient 是 Telegram 端口。infra/telegram 提供实现 (桩 → 后续 gotd/td)。

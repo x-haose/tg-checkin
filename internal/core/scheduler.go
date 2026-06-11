@@ -45,10 +45,11 @@ type Scheduler struct {
 // pendingVerify 是一条 "已发送、等回执命中成功词" 的待确认签到。
 // 由事件监听 (handleIncoming) 或启动补查 (reconcileAwaiting) 升级为成功。
 type pendingVerify struct {
-	taskID string
-	peerID int64
-	sentAt int64
-	words  []string
+	taskID    string
+	accountID string // 任务所属账号 (写日志用)
+	peerID    int64
+	sentAt    int64
+	words     []string
 }
 
 // notify 安全触发 OnChange 回调 (nil 时跳过)。
@@ -193,7 +194,7 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 	now := s.clock()
 	sentAt := now.Unix()
 	sendErr := s.tg.SendMessage(ctx, t.PeerID, t.TopicID, t.Message)
-	log := RunLog{TaskID: t.ID, At: sentAt, Message: t.Message}
+	log := RunLog{TaskID: t.ID, AccountID: t.AccountID, At: sentAt, Message: t.Message}
 	today := now.Format(dateFmt)
 
 	switch {
@@ -209,7 +210,7 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 		log.Kind = EventSent
 		log.OK = false
 		t.Status = StatusAwaiting
-		s.addPending(pendingVerify{taskID: t.ID, peerID: t.PeerID, sentAt: sentAt, words: nonEmpty(t.SuccessWords)})
+		s.addPending(pendingVerify{taskID: t.ID, accountID: t.AccountID, peerID: t.PeerID, sentAt: sentAt, words: nonEmpty(t.SuccessWords)})
 		slog.Info("调度: 已发送, 等待回执验证", "task", t.ID, "title", t.Title)
 	default:
 		// 已发送, 未开验证: 发送即成功。
@@ -265,7 +266,7 @@ func (s *Scheduler) handleIncoming(ev IncomingMessage) {
 	}
 	// 收到回复但未命中成功词: 记一条 reply_unmatch, 保留 pending (后续消息仍可升级)。
 	if err := s.repo.AppendLog(RunLog{
-		TaskID: p.taskID, At: now.Unix(), Kind: EventReplyUnmatch, OK: false,
+		TaskID: p.taskID, AccountID: p.accountID, At: now.Unix(), Kind: EventReplyUnmatch, OK: false,
 		Reply: ev.Text, Err: "回执未含成功词",
 	}); err != nil {
 		slog.Error("回执验证: 写未匹配日志失败", "task", p.taskID, "err", err)
@@ -286,7 +287,7 @@ func (s *Scheduler) confirmSuccess(p pendingVerify, reply string, now time.Time)
 		return
 	}
 	if err := s.repo.AppendLog(RunLog{
-		TaskID: t.ID, At: now.Unix(), Kind: EventReplyMatch, OK: true, Reply: reply,
+		TaskID: t.ID, AccountID: t.AccountID, At: now.Unix(), Kind: EventReplyMatch, OK: true, Reply: reply,
 	}); err != nil {
 		slog.Error("回执验证: 写成功日志失败", "task", t.ID, "err", err)
 	}
@@ -318,7 +319,7 @@ func (s *Scheduler) reconcileAwaiting(ctx context.Context) {
 			continue
 		}
 		words := nonEmpty(t.SuccessWords)
-		p := pendingVerify{taskID: t.ID, peerID: t.PeerID, sentAt: sentAt, words: words}
+		p := pendingVerify{taskID: t.ID, accountID: t.AccountID, peerID: t.PeerID, sentAt: sentAt, words: words}
 		msgs, err := s.tg.RecentIncoming(ctx, t.PeerID, sentAt)
 		if err != nil {
 			slog.Warn("回执补查: 拉历史失败 (仅登记监听)", "task", t.ID, "err", err)

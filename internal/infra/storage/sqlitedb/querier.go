@@ -12,14 +12,20 @@ type Querier interface {
 	AppendLog(ctx context.Context, arg AppendLogParams) error
 	CountTasks(ctx context.Context) (int64, error)
 	DailyRuns(ctx context.Context, since int64) ([]DailyRunsRow, error)
+	DailyRunsByAccount(ctx context.Context, arg DailyRunsByAccountParams) ([]DailyRunsByAccountRow, error)
 	DailySuccess(ctx context.Context, since int64) ([]DailySuccessRow, error)
+	DailySuccessByAccount(ctx context.Context, arg DailySuccessByAccountParams) ([]DailySuccessByAccountRow, error)
+	DeleteStoredAccount(ctx context.Context, id string) error
 	DeleteTask(ctx context.Context, id string) error
-	GetAccount(ctx context.Context) (Account, error)
+	DeleteTasksByAccount(ctx context.Context, accountID string) error
 	GetTask(ctx context.Context, id string) (Task, error)
+	ListStoredAccounts(ctx context.Context) ([]Account, error)
 	ListTasks(ctx context.Context) ([]Task, error)
+	ListTasksByAccount(ctx context.Context, accountID string) ([]Task, error)
 	LogsByTask(ctx context.Context, taskID string) ([]RunLog, error)
 	RecentLogs(ctx context.Context, limit int64) ([]RecentLogsRow, error)
-	UpsertAccount(ctx context.Context, arg UpsertAccountParams) error
+	RecentLogsByAccount(ctx context.Context, arg RecentLogsByAccountParams) ([]RecentLogsByAccountRow, error)
+	UpsertStoredAccount(ctx context.Context, arg UpsertStoredAccountParams) error
 	UpsertTask(ctx context.Context, arg UpsertTaskParams) error
 }
 

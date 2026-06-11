@@ -11,23 +11,25 @@ import (
 )
 
 const appendLog = `-- name: AppendLog :exec
-INSERT INTO run_logs (task_id, at, kind, ok, message, reply, err)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO run_logs (task_id, account_id, at, kind, ok, message, reply, err)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type AppendLogParams struct {
-	TaskID  string
-	At      int64
-	Kind    string
-	Ok      int64
-	Message string
-	Reply   string
-	Err     string
+	TaskID    string
+	AccountID string
+	At        int64
+	Kind      string
+	Ok        int64
+	Message   string
+	Reply     string
+	Err       string
 }
 
 func (q *Queries) AppendLog(ctx context.Context, arg AppendLogParams) error {
 	_, err := q.db.ExecContext(ctx, appendLog,
 		arg.TaskID,
+		arg.AccountID,
 		arg.At,
 		arg.Kind,
 		arg.Ok,
@@ -61,6 +63,49 @@ func (q *Queries) DailyRuns(ctx context.Context, since int64) ([]DailyRunsRow, e
 	items := []DailyRunsRow{}
 	for rows.Next() {
 		var i DailyRunsRow
+		if err := rows.Scan(&i.Day, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dailyRunsByAccount = `-- name: DailyRunsByAccount :many
+SELECT
+    CAST(strftime('%Y-%m-%d', at, 'unixepoch', 'localtime') AS TEXT) AS day,
+    CAST(COUNT(*) AS INTEGER) AS total
+FROM run_logs
+WHERE at >= ?1 AND kind <> 'reply_match' AND kind <> 'reply_unmatch'
+  AND account_id = ?2
+GROUP BY day
+`
+
+type DailyRunsByAccountParams struct {
+	Since     int64
+	AccountID string
+}
+
+type DailyRunsByAccountRow struct {
+	Day   string
+	Total int64
+}
+
+func (q *Queries) DailyRunsByAccount(ctx context.Context, arg DailyRunsByAccountParams) ([]DailyRunsByAccountRow, error) {
+	rows, err := q.db.QueryContext(ctx, dailyRunsByAccount, arg.Since, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DailyRunsByAccountRow{}
+	for rows.Next() {
+		var i DailyRunsByAccountRow
 		if err := rows.Scan(&i.Day, &i.Total); err != nil {
 			return nil, err
 		}
@@ -112,8 +157,51 @@ func (q *Queries) DailySuccess(ctx context.Context, since int64) ([]DailySuccess
 	return items, nil
 }
 
+const dailySuccessByAccount = `-- name: DailySuccessByAccount :many
+SELECT
+    CAST(strftime('%Y-%m-%d', at, 'unixepoch', 'localtime') AS TEXT) AS day,
+    CAST(COUNT(*) AS INTEGER) AS ok
+FROM run_logs
+WHERE at >= ?1 AND ok = 1
+  AND account_id = ?2
+GROUP BY day
+`
+
+type DailySuccessByAccountParams struct {
+	Since     int64
+	AccountID string
+}
+
+type DailySuccessByAccountRow struct {
+	Day string
+	Ok  int64
+}
+
+func (q *Queries) DailySuccessByAccount(ctx context.Context, arg DailySuccessByAccountParams) ([]DailySuccessByAccountRow, error) {
+	rows, err := q.db.QueryContext(ctx, dailySuccessByAccount, arg.Since, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DailySuccessByAccountRow{}
+	for rows.Next() {
+		var i DailySuccessByAccountRow
+		if err := rows.Scan(&i.Day, &i.Ok); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const logsByTask = `-- name: LogsByTask :many
-SELECT id, task_id, at, kind, ok, message, reply, err FROM run_logs WHERE task_id = ? ORDER BY at DESC
+SELECT id, task_id, account_id, at, kind, ok, message, reply, err FROM run_logs WHERE task_id = ? ORDER BY at DESC
 `
 
 func (q *Queries) LogsByTask(ctx context.Context, taskID string) ([]RunLog, error) {
@@ -128,6 +216,7 @@ func (q *Queries) LogsByTask(ctx context.Context, taskID string) ([]RunLog, erro
 		if err := rows.Scan(
 			&i.ID,
 			&i.TaskID,
+			&i.AccountID,
 			&i.At,
 			&i.Kind,
 			&i.Ok,
@@ -176,6 +265,63 @@ func (q *Queries) RecentLogs(ctx context.Context, limit int64) ([]RecentLogsRow,
 	items := []RecentLogsRow{}
 	for rows.Next() {
 		var i RecentLogsRow
+		if err := rows.Scan(
+			&i.TaskID,
+			&i.At,
+			&i.Kind,
+			&i.Ok,
+			&i.Message,
+			&i.Reply,
+			&i.Err,
+			&i.Title,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recentLogsByAccount = `-- name: RecentLogsByAccount :many
+SELECT l.task_id, l.at, l.kind, l.ok, l.message, l.reply, l.err, t.title AS title
+FROM run_logs l
+LEFT JOIN tasks t ON t.id = l.task_id
+WHERE l.account_id = ?1
+ORDER BY l.at DESC
+LIMIT ?2
+`
+
+type RecentLogsByAccountParams struct {
+	AccountID string
+	MaxRows   int64
+}
+
+type RecentLogsByAccountRow struct {
+	TaskID  string
+	At      int64
+	Kind    string
+	Ok      int64
+	Message string
+	Reply   string
+	Err     string
+	Title   sql.NullString
+}
+
+func (q *Queries) RecentLogsByAccount(ctx context.Context, arg RecentLogsByAccountParams) ([]RecentLogsByAccountRow, error) {
+	rows, err := q.db.QueryContext(ctx, recentLogsByAccount, arg.AccountID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecentLogsByAccountRow{}
+	for rows.Next() {
+		var i RecentLogsByAccountRow
 		if err := rows.Scan(
 			&i.TaskID,
 			&i.At,

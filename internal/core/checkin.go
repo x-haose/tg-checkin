@@ -33,12 +33,13 @@ const (
 // CheckinTask 是一个会话 (群组/机器人) 的定时签到配置。
 // json tag 决定 Wails 生成给前端的字段名。
 type CheckinTask struct {
-	ID       string     `json:"id"`
-	PeerID   int64      `json:"peerId"`   // TG 会话/对端 ID
-	Title    string     `json:"title"`    // 群组或机器人名称
-	Username string     `json:"username"` // @username (可为空)
-	Kind     DialogKind `json:"kind"`     // group / channel / bot
-	Members  int        `json:"members"`
+	ID        string     `json:"id"`
+	AccountID string     `json:"accountId"` // 所属账号 (accounts 表 UUID; 旧数据迁移前为空串)
+	PeerID    int64      `json:"peerId"`    // TG 会话/对端 ID
+	Title     string     `json:"title"`     // 群组或机器人名称
+	Username  string     `json:"username"`  // @username (可为空)
+	Kind      DialogKind `json:"kind"`      // group / channel / bot
+	Members   int        `json:"members"`
 
 	Status    Status    `json:"status"`
 	Time      string    `json:"time"`      // 签到时刻 "HH:MM" (24h)
@@ -76,13 +77,14 @@ const (
 
 // RunLog 是一次签到运行中的一个事件记录。
 type RunLog struct {
-	TaskID  string   `json:"taskId"`
-	At      int64    `json:"at"`      // Unix 秒
-	Kind    RunEvent `json:"kind"`    // 事件类型
-	OK      bool     `json:"ok"`      // 是否代表确认成功 (reply_match / 验证关的 sent)
-	Message string   `json:"message"` // 实际发送的内容
-	Reply   string   `json:"reply"`   // 机器人/群的回执原文 (reply_* 事件)
-	Err     string   `json:"err"`     // 失败/未确认原因
+	TaskID    string   `json:"taskId"`
+	AccountID string   `json:"accountId"` // 冗余存账号: 任务删除后日志仍能按账号过滤
+	At        int64    `json:"at"`        // Unix 秒
+	Kind      RunEvent `json:"kind"`      // 事件类型
+	OK        bool     `json:"ok"`        // 是否代表确认成功 (reply_match / 验证关的 sent)
+	Message   string   `json:"message"`   // 实际发送的内容
+	Reply     string   `json:"reply"`     // 机器人/群的回执原文 (reply_* 事件)
+	Err       string   `json:"err"`       // 失败/未确认原因
 }
 
 // LogEntry 是带任务标题的事件记录, 供日志页跨任务直接展示

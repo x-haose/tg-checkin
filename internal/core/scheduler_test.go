@@ -78,11 +78,24 @@ func (r *fakeRepo) AppendLog(l RunLog) error {
 	return nil
 }
 
-func (r *fakeRepo) Logs(string) ([]RunLog, error)       { return nil, nil }
-func (r *fakeRepo) RecentLogs(int) ([]LogEntry, error)  { return nil, nil }
-func (r *fakeRepo) DailyStats(int64) ([]DayStat, error) { return nil, nil }
-func (r *fakeRepo) Account() (Account, error)           { return Account{}, nil }
-func (r *fakeRepo) SaveAccount(Account) error           { return nil }
+func (r *fakeRepo) Logs(string) ([]RunLog, error)               { return nil, nil }
+func (r *fakeRepo) RecentLogs(string, int) ([]LogEntry, error)  { return nil, nil }
+func (r *fakeRepo) DailyStats(string, int64) ([]DayStat, error) { return nil, nil }
+func (r *fakeRepo) StoredAccounts() ([]StoredAccount, error)    { return nil, nil }
+func (r *fakeRepo) SaveStoredAccount(StoredAccount) error       { return nil }
+func (r *fakeRepo) DeleteStoredAccount(string) error            { return nil }
+func (r *fakeRepo) DeleteTasksByAccount(string) error           { return nil }
+
+func (r *fakeRepo) TasksByAccount(accountID string) ([]CheckinTask, error) {
+	all, _ := r.Tasks()
+	out := make([]CheckinTask, 0, len(all))
+	for _, t := range all {
+		if t.AccountID == accountID {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
 
 type fakeTg struct {
 	mu      sync.Mutex

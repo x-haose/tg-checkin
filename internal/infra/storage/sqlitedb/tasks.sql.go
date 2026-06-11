@@ -29,8 +29,17 @@ func (q *Queries) DeleteTask(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteTasksByAccount = `-- name: DeleteTasksByAccount :exec
+DELETE FROM tasks WHERE account_id = ?
+`
+
+func (q *Queries) DeleteTasksByAccount(ctx context.Context, accountID string) error {
+	_, err := q.db.ExecContext(ctx, deleteTasksByAccount, accountID)
+	return err
+}
+
 const getTask = `-- name: GetTask :one
-SELECT id, peer_id, title, username, kind, members, status, time, frequency, weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at, topic_id, topic_title, last_run_date, verify, success_words, last_success_date FROM tasks WHERE id = ?
+SELECT id, account_id, peer_id, title, username, kind, members, status, time, frequency, weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at, topic_id, topic_title, last_run_date, verify, success_words, last_success_date FROM tasks WHERE id = ?
 `
 
 func (q *Queries) GetTask(ctx context.Context, id string) (Task, error) {
@@ -38,6 +47,7 @@ func (q *Queries) GetTask(ctx context.Context, id string) (Task, error) {
 	var i Task
 	err := row.Scan(
 		&i.ID,
+		&i.AccountID,
 		&i.PeerID,
 		&i.Title,
 		&i.Username,
@@ -64,7 +74,7 @@ func (q *Queries) GetTask(ctx context.Context, id string) (Task, error) {
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, peer_id, title, username, kind, members, status, time, frequency, weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at, topic_id, topic_title, last_run_date, verify, success_words, last_success_date FROM tasks ORDER BY rowid
+SELECT id, account_id, peer_id, title, username, kind, members, status, time, frequency, weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at, topic_id, topic_title, last_run_date, verify, success_words, last_success_date FROM tasks ORDER BY rowid
 `
 
 func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
@@ -78,6 +88,58 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 		var i Task
 		if err := rows.Scan(
 			&i.ID,
+			&i.AccountID,
+			&i.PeerID,
+			&i.Title,
+			&i.Username,
+			&i.Kind,
+			&i.Members,
+			&i.Status,
+			&i.Time,
+			&i.Frequency,
+			&i.Weekdays,
+			&i.LangCode,
+			&i.Message,
+			&i.JitterSeconds,
+			&i.Streak,
+			&i.Enabled,
+			&i.NextRunAt,
+			&i.TopicID,
+			&i.TopicTitle,
+			&i.LastRunDate,
+			&i.Verify,
+			&i.SuccessWords,
+			&i.LastSuccessDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTasksByAccount = `-- name: ListTasksByAccount :many
+SELECT id, account_id, peer_id, title, username, kind, members, status, time, frequency, weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at, topic_id, topic_title, last_run_date, verify, success_words, last_success_date FROM tasks WHERE account_id = ? ORDER BY rowid
+`
+
+func (q *Queries) ListTasksByAccount(ctx context.Context, accountID string) ([]Task, error) {
+	rows, err := q.db.QueryContext(ctx, listTasksByAccount, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Task{}
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
 			&i.PeerID,
 			&i.Title,
 			&i.Username,
@@ -115,13 +177,14 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 
 const upsertTask = `-- name: UpsertTask :exec
 INSERT INTO tasks (
-    id, peer_id, title, username, kind, members, status, time, frequency,
+    id, account_id, peer_id, title, username, kind, members, status, time, frequency,
     weekdays, lang_code, message, jitter_seconds, streak, enabled, next_run_at,
     topic_id, topic_title, last_run_date, verify, success_words, last_success_date
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(id) DO UPDATE SET
+    account_id        = excluded.account_id,
     peer_id           = excluded.peer_id,
     title             = excluded.title,
     username          = excluded.username,
@@ -147,6 +210,7 @@ ON CONFLICT(id) DO UPDATE SET
 
 type UpsertTaskParams struct {
 	ID              string
+	AccountID       string
 	PeerID          int64
 	Title           string
 	Username        string
@@ -173,6 +237,7 @@ type UpsertTaskParams struct {
 func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
 	_, err := q.db.ExecContext(ctx, upsertTask,
 		arg.ID,
+		arg.AccountID,
 		arg.PeerID,
 		arg.Title,
 		arg.Username,

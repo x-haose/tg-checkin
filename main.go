@@ -58,7 +58,7 @@ func main() {
 		Name:        "TG Checkin",
 		Description: "Telegram 群组/机器人定时自动签到",
 		Services: []application.Service{
-			application.NewService(service.NewAccountService(tg, repo)),
+			application.NewService(service.NewAccountService(tg)),
 			application.NewService(service.NewDialogService(tg)),
 			application.NewService(service.NewCheckinService(repo, scheduler)),
 			application.NewService(service.NewProxyService(proxyStore, tg)),

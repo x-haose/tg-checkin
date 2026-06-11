@@ -54,6 +54,15 @@ var addedColumns = []struct{ table, name, ddl string }{
 	{"tasks", "success_words", `ALTER TABLE tasks ADD COLUMN success_words TEXT NOT NULL DEFAULT '[]'`},
 	{"tasks", "last_success_date", `ALTER TABLE tasks ADD COLUMN last_success_date TEXT NOT NULL DEFAULT ''`},
 	{"run_logs", "kind", `ALTER TABLE run_logs ADD COLUMN kind TEXT NOT NULL DEFAULT 'sent'`},
+	{"tasks", "account_id", `ALTER TABLE tasks ADD COLUMN account_id TEXT NOT NULL DEFAULT ''`},
+	{"run_logs", "account_id", `ALTER TABLE run_logs ADD COLUMN account_id TEXT NOT NULL DEFAULT ''`},
+}
+
+// accountIndexes 在 migrate() 末尾统一建 (老库需先补 account_id 列才能建索引,
+// 放 schema.sql 会让升级库在补列前执行而失败)。
+var accountIndexes = []string{
+	`CREATE INDEX IF NOT EXISTS idx_tasks_account ON tasks (account_id)`,
+	`CREATE INDEX IF NOT EXISTS idx_run_logs_account ON run_logs (account_id, at DESC)`,
 }
 
 // migrate 把已存在的旧库平滑升级到当前 schema (补列, 不丢数据)。
@@ -75,6 +84,11 @@ func migrate(db *sql.DB) error {
 			if _, err := db.Exec(`UPDATE tasks SET last_success_date = last_run_date WHERE last_success_date = '' AND status = 'done'`); err != nil {
 				return fmt.Errorf("回填 last_success_date 失败: %w", err)
 			}
+		}
+	}
+	for _, ddl := range accountIndexes {
+		if _, err := db.Exec(ddl); err != nil {
+			return fmt.Errorf("建账号索引失败: %w", err)
 		}
 	}
 	return nil
@@ -108,6 +122,25 @@ func (s *SQLite) Tasks() ([]core.CheckinTask, error) {
 	return out, nil
 }
 
+func (s *SQLite) TasksByAccount(accountID string) ([]core.CheckinTask, error) {
+	rows, err := s.q.ListTasksByAccount(context.Background(), accountID)
+	if err != nil {
+		return nil, fmt.Errorf("按账号查询任务失败: %w", err)
+	}
+	out := make([]core.CheckinTask, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toCoreTask(r))
+	}
+	return out, nil
+}
+
+func (s *SQLite) DeleteTasksByAccount(accountID string) error {
+	if err := s.q.DeleteTasksByAccount(context.Background(), accountID); err != nil {
+		return fmt.Errorf("按账号删除任务失败: %w", err)
+	}
+	return nil
+}
+
 func (s *SQLite) Task(id string) (core.CheckinTask, error) {
 	r, err := s.q.GetTask(context.Background(), id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -139,13 +172,14 @@ func (s *SQLite) AppendLog(l core.RunLog) error {
 		kind = string(core.EventSent)
 	}
 	err := s.q.AppendLog(context.Background(), sqlitedb.AppendLogParams{
-		TaskID:  l.TaskID,
-		At:      l.At,
-		Kind:    kind,
-		Ok:      boolToInt(l.OK),
-		Message: l.Message,
-		Reply:   l.Reply,
-		Err:     l.Err,
+		TaskID:    l.TaskID,
+		AccountID: l.AccountID,
+		At:        l.At,
+		Kind:      kind,
+		Ok:        boolToInt(l.OK),
+		Message:   l.Message,
+		Reply:     l.Reply,
+		Err:       l.Err,
 	})
 	if err != nil {
 		return fmt.Errorf("写日志失败: %w", err)
@@ -168,13 +202,40 @@ func (s *SQLite) Logs(taskID string) ([]core.RunLog, error) {
 	return out, nil
 }
 
-func (s *SQLite) RecentLogs(limit int) ([]core.LogEntry, error) {
+func (s *SQLite) RecentLogs(accountID string, limit int) ([]core.LogEntry, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	rows, err := s.q.RecentLogs(context.Background(), int64(limit))
-	if err != nil {
-		return nil, fmt.Errorf("查询最近日志失败: %w", err)
+	// 空账号 = 不过滤 (sqlc 解析器不接受 SQL 里的空串字面量, 分支放 Go 侧)。
+	type logRow struct {
+		TaskID  string
+		At      int64
+		Kind    string
+		Ok      int64
+		Message string
+		Reply   string
+		Err     string
+		Title   sql.NullString
+	}
+	var rows []logRow
+	if accountID == "" {
+		rs, err := s.q.RecentLogs(context.Background(), int64(limit))
+		if err != nil {
+			return nil, fmt.Errorf("查询最近日志失败: %w", err)
+		}
+		for _, r := range rs {
+			rows = append(rows, logRow(r))
+		}
+	} else {
+		rs, err := s.q.RecentLogsByAccount(context.Background(), sqlitedb.RecentLogsByAccountParams{
+			AccountID: accountID, MaxRows: int64(limit),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("按账号查询最近日志失败: %w", err)
+		}
+		for _, r := range rs {
+			rows = append(rows, logRow(r))
+		}
 	}
 	out := make([]core.LogEntry, 0, len(rows))
 	for _, r := range rows {
@@ -186,46 +247,88 @@ func (s *SQLite) RecentLogs(limit int) ([]core.LogEntry, error) {
 	return out, nil
 }
 
-func (s *SQLite) DailyStats(sinceUnix int64) ([]core.DayStat, error) {
+func (s *SQLite) DailyStats(accountID string, sinceUnix int64) ([]core.DayStat, error) {
 	// "次数" 与 "成功" 用两条简单查询分别聚合 (sqlc 不支持单查询条件聚合), 在此按天合并。
-	runs, err := s.q.DailyRuns(context.Background(), sinceUnix)
-	if err != nil {
-		return nil, fmt.Errorf("聚合日志(次数)失败: %w", err)
+	type dayCount struct {
+		Day string
+		N   int64
 	}
-	succ, err := s.q.DailySuccess(context.Background(), sinceUnix)
-	if err != nil {
-		return nil, fmt.Errorf("聚合日志(成功)失败: %w", err)
+	var runs, succ []dayCount
+	if accountID == "" {
+		rs, err := s.q.DailyRuns(context.Background(), sinceUnix)
+		if err != nil {
+			return nil, fmt.Errorf("聚合日志(次数)失败: %w", err)
+		}
+		for _, r := range rs {
+			runs = append(runs, dayCount{r.Day, r.Total})
+		}
+		ss, err := s.q.DailySuccess(context.Background(), sinceUnix)
+		if err != nil {
+			return nil, fmt.Errorf("聚合日志(成功)失败: %w", err)
+		}
+		for _, r := range ss {
+			succ = append(succ, dayCount{r.Day, r.Ok})
+		}
+	} else {
+		rs, err := s.q.DailyRunsByAccount(context.Background(), sqlitedb.DailyRunsByAccountParams{
+			Since: sinceUnix, AccountID: accountID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("按账号聚合日志(次数)失败: %w", err)
+		}
+		for _, r := range rs {
+			runs = append(runs, dayCount{r.Day, r.Total})
+		}
+		ss, err := s.q.DailySuccessByAccount(context.Background(), sqlitedb.DailySuccessByAccountParams{
+			Since: sinceUnix, AccountID: accountID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("按账号聚合日志(成功)失败: %w", err)
+		}
+		for _, r := range ss {
+			succ = append(succ, dayCount{r.Day, r.Ok})
+		}
 	}
 	okByDay := make(map[string]int, len(succ))
 	for _, r := range succ {
-		okByDay[r.Day] = int(r.Ok)
+		okByDay[r.Day] = int(r.N)
 	}
 	out := make([]core.DayStat, 0, len(runs))
 	for _, r := range runs {
-		out = append(out, core.DayStat{Date: r.Day, Total: int(r.Total), OK: okByDay[r.Day]})
+		out = append(out, core.DayStat{Date: r.Day, Total: int(r.N), OK: okByDay[r.Day]})
 	}
 	return out, nil
 }
 
-func (s *SQLite) Account() (core.Account, error) {
-	r, err := s.q.GetAccount(context.Background())
-	if errors.Is(err, sql.ErrNoRows) {
-		return core.Account{Stage: core.StageLoggedOut}, nil
-	}
+// ---- 多账号身份列表 (accounts 表) ----
+
+func (s *SQLite) StoredAccounts() ([]core.StoredAccount, error) {
+	rows, err := s.q.ListStoredAccounts(context.Background())
 	if err != nil {
-		return core.Account{}, fmt.Errorf("查询账号失败: %w", err)
+		return nil, fmt.Errorf("查询账号列表失败: %w", err)
 	}
-	return core.Account{
-		Stage: core.LoginStage(r.Stage), UserID: r.UserID, Phone: r.Phone, DisplayName: r.DisplayName,
-	}, nil
+	out := make([]core.StoredAccount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, core.StoredAccount{
+			ID: r.ID, Phone: r.Phone, DisplayName: r.DisplayName, CreatedAt: r.CreatedAt,
+		})
+	}
+	return out, nil
 }
 
-func (s *SQLite) SaveAccount(a core.Account) error {
-	err := s.q.UpsertAccount(context.Background(), sqlitedb.UpsertAccountParams{
-		Stage: string(a.Stage), UserID: a.UserID, Phone: a.Phone, DisplayName: a.DisplayName,
+func (s *SQLite) SaveStoredAccount(a core.StoredAccount) error {
+	err := s.q.UpsertStoredAccount(context.Background(), sqlitedb.UpsertStoredAccountParams{
+		ID: a.ID, Phone: a.Phone, DisplayName: a.DisplayName, CreatedAt: a.CreatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("保存账号失败: %w", err)
+	}
+	return nil
+}
+
+func (s *SQLite) DeleteStoredAccount(id string) error {
+	if err := s.q.DeleteStoredAccount(context.Background(), id); err != nil {
+		return fmt.Errorf("删除账号失败: %w", err)
 	}
 	return nil
 }
@@ -255,7 +358,7 @@ func toCoreTask(r sqlitedb.Task) core.CheckinTask {
 	var words []string
 	_ = json.Unmarshal([]byte(r.SuccessWords), &words)
 	return core.CheckinTask{
-		ID: r.ID, PeerID: r.PeerID, Title: r.Title, Username: r.Username,
+		ID: r.ID, AccountID: r.AccountID, PeerID: r.PeerID, Title: r.Title, Username: r.Username,
 		Kind: core.DialogKind(r.Kind), Members: int(r.Members), Status: core.Status(r.Status),
 		Time: r.Time, Frequency: core.Frequency(r.Frequency), Weekdays: wd,
 		TopicID: int(r.TopicID), TopicTitle: r.TopicTitle,
@@ -278,7 +381,7 @@ func toUpsertParams(t core.CheckinTask) sqlitedb.UpsertTaskParams {
 	}
 	wb, _ := json.Marshal(words)
 	return sqlitedb.UpsertTaskParams{
-		ID: t.ID, PeerID: t.PeerID, Title: t.Title, Username: t.Username,
+		ID: t.ID, AccountID: t.AccountID, PeerID: t.PeerID, Title: t.Title, Username: t.Username,
 		Kind: string(t.Kind), Members: int64(t.Members), Status: string(t.Status),
 		Time: t.Time, Frequency: string(t.Frequency), Weekdays: string(b),
 		LangCode: t.LangCode, Message: t.Message, JitterSeconds: int64(t.JitterSeconds),

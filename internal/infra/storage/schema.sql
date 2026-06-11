@@ -8,6 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS tasks (
     id             TEXT    PRIMARY KEY,
+    account_id     TEXT    NOT NULL DEFAULT '', -- 所属账号 (accounts.id; 旧数据迁移前为空)
     peer_id        INTEGER NOT NULL,
     title          TEXT    NOT NULL,
     username       TEXT    NOT NULL DEFAULT '',
@@ -33,9 +34,10 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 
 CREATE TABLE IF NOT EXISTS run_logs (
-    id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_id TEXT    NOT NULL,
-    at      INTEGER NOT NULL,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id    TEXT    NOT NULL,
+    account_id TEXT    NOT NULL DEFAULT '', -- 冗余存账号: 任务删除后日志仍能按账号过滤
+    at         INTEGER NOT NULL,
     kind    TEXT    NOT NULL DEFAULT 'sent', -- 事件类型: sent/send_failed/reply_unmatch/reply_match
     ok      INTEGER NOT NULL,
     message TEXT    NOT NULL DEFAULT '',
@@ -44,10 +46,15 @@ CREATE TABLE IF NOT EXISTS run_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_run_logs_task ON run_logs (task_id, at DESC);
 
-CREATE TABLE IF NOT EXISTS account (
-    id           INTEGER PRIMARY KEY CHECK (id = 1), -- 单行
-    stage        TEXT    NOT NULL,
-    user_id      INTEGER NOT NULL DEFAULT 0,
+-- (旧单行 account 登录态缓存表已废弃删除: 纯写无读的死重, 登录态一律实时探测 TG 客户端。
+--  老库里残留的 account 表无害, 不专门 DROP。)
+
+-- 多账号身份列表。id 为应用生成的 UUID, 也是账号数据目录名 (accounts/<id>/)。
+-- 注意: tasks/run_logs 的 account_id 索引在 sqlite.go 的 migrate() 里建
+-- (老库要先补列才能建索引, 放这里会让升级库在补列前执行索引而失败)。
+CREATE TABLE IF NOT EXISTS accounts (
+    id           TEXT    PRIMARY KEY,
     phone        TEXT    NOT NULL DEFAULT '',
-    display_name TEXT    NOT NULL DEFAULT ''
+    display_name TEXT    NOT NULL DEFAULT '',
+    created_at   INTEGER NOT NULL DEFAULT 0
 );

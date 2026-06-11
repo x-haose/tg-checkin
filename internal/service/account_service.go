@@ -3,20 +3,19 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/x-haose/tg-checkin/internal/core"
 )
 
 // AccountService 驱动 TG 登录流程并暴露当前账号状态。
+// 登录态一律实时探测 TG 客户端, 不做持久缓存 (旧的单行 account 表纯写无读, 已删)。
 type AccountService struct {
-	tg   core.TgClient
-	repo core.Repository
+	tg core.TgClient
 }
 
 // NewAccountService 构造 AccountService。
-func NewAccountService(tg core.TgClient, repo core.Repository) *AccountService {
-	return &AccountService{tg: tg, repo: repo}
+func NewAccountService(tg core.TgClient) *AccountService {
+	return &AccountService{tg: tg}
 }
 
 // Current 返回当前账号 (含登录阶段)。
@@ -38,10 +37,6 @@ func (s *AccountService) SubmitCode(code string) (core.Account, error) {
 	if err != nil {
 		return core.Account{}, fmt.Errorf("验证码校验失败: %w", err)
 	}
-	// 账号缓存写失败不阻断登录 (启动时会从 TG 重新探测), 但必须留痕。
-	if err := s.repo.SaveAccount(a); err != nil {
-		slog.Error("登录成功但账号缓存写入失败", "err", err)
-	}
 	return a, nil
 }
 
@@ -51,9 +46,6 @@ func (s *AccountService) SubmitPassword(password string) (core.Account, error) {
 	if err != nil {
 		return core.Account{}, fmt.Errorf("两步验证失败: %w", err)
 	}
-	if err := s.repo.SaveAccount(a); err != nil {
-		slog.Error("登录成功但账号缓存写入失败", "err", err)
-	}
 	return a, nil
 }
 
@@ -62,5 +54,5 @@ func (s *AccountService) Logout() error {
 	if err := s.tg.Logout(context.Background()); err != nil {
 		return fmt.Errorf("退出登录失败: %w", err)
 	}
-	return s.repo.SaveAccount(core.Account{Stage: core.StageLoggedOut})
+	return nil
 }
