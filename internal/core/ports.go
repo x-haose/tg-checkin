@@ -32,6 +32,18 @@ type Repository interface {
 	DeleteStoredAccount(id string) error
 }
 
+// TgResolver 按账号取 TG 客户端 (多账号路由端口, telegram.Manager 实现)。
+// 调度器经它把每个任务的签到路由到任务所属账号的客户端。
+type TgResolver interface {
+	Resolve(accountID string) (TgClient, bool)
+}
+
+// SingleResolver 把单个客户端包装成对任意账号都返回它的 TgResolver (单客户端场景/测试)。
+type SingleResolver struct{ Client TgClient }
+
+// Resolve 恒返回内嵌客户端。
+func (r SingleResolver) Resolve(string) (TgClient, bool) { return r.Client, true }
+
 // TgClient 是 Telegram 端口。infra/telegram 提供实现 (桩 → 后续 gotd/td)。
 // 登录是分阶段的: StartLogin → SubmitCode → (可选) SubmitPassword。
 type TgClient interface {

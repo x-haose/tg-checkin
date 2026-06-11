@@ -163,7 +163,7 @@ func at(y, mo, d, h, mi int) time.Time {
 }
 
 func newSched(now time.Time, repo *fakeRepo, tg *fakeTg) *Scheduler {
-	s := NewScheduler(repo, tg)
+	s := NewScheduler(repo, SingleResolver{Client: tg})
 	s.clock = func() time.Time { return now }
 	return s
 }
@@ -295,7 +295,7 @@ func TestRunVerifyMatch(t *testing.T) {
 	repo := newFakeRepo(task)
 	tg := &fakeTg{}
 	s := newSched(now, repo, tg)
-	s.tg.SubscribeMessages(s.handleIncoming)
+	tg.SubscribeMessages(func(ev IncomingMessage) { s.HandleIncoming("", ev) })
 
 	s.run(context.Background(), task, false)
 
@@ -328,7 +328,7 @@ func TestRunVerifyUnmatch(t *testing.T) {
 	repo := newFakeRepo(task)
 	tg := &fakeTg{}
 	s := newSched(now, repo, tg)
-	s.tg.SubscribeMessages(s.handleIncoming)
+	tg.SubscribeMessages(func(ev IncomingMessage) { s.HandleIncoming("", ev) })
 
 	s.run(context.Background(), task, false)
 	tg.deliver(IncomingMessage{PeerID: 7, Text: "处理中, 请稍候", Date: now.Unix() + 2})
@@ -543,5 +543,64 @@ func TestTickSkipsPausedAndDisabled(t *testing.T) {
 
 	if tg.sentCount() != 0 {
 		t.Errorf("暂停/停用任务不应执行; 实际发送 %d", tg.sentCount())
+	}
+}
+
+// ---- 多账号路由 ----
+
+// mapResolver 按账号映射到不同 fake 客户端 (多账号路由测试)。
+type mapResolver map[string]*fakeTg
+
+func (m mapResolver) Resolve(accountID string) (TgClient, bool) {
+	c, ok := m[accountID]
+	return c, ok
+}
+
+// 两个账号的任务应各自路由到所属账号的客户端; 账号不可用的任务记发送失败。
+func TestRunRoutesByAccount(t *testing.T) {
+	now := at(2024, 1, 3, 9, 0)
+	taskA := CheckinTask{ID: "ta", AccountID: "acct-a", PeerID: 1, Time: "09:00", Frequency: FreqDaily, Message: "/a", Status: StatusWaiting, Enabled: true}
+	taskB := CheckinTask{ID: "tb", AccountID: "acct-b", PeerID: 2, Time: "09:00", Frequency: FreqDaily, Message: "/b", Status: StatusWaiting, Enabled: true}
+	taskX := CheckinTask{ID: "tx", AccountID: "acct-gone", PeerID: 3, Time: "09:00", Frequency: FreqDaily, Message: "/x", Status: StatusWaiting, Enabled: true}
+	repo := newFakeRepo(taskA, taskB, taskX)
+	tgA, tgB := &fakeTg{}, &fakeTg{}
+	s := NewScheduler(repo, mapResolver{"acct-a": tgA, "acct-b": tgB})
+	s.clock = func() time.Time { return now }
+
+	s.run(context.Background(), taskA, false)
+	s.run(context.Background(), taskB, false)
+	s.run(context.Background(), taskX, false)
+
+	if tgA.sentCount() != 1 || tgB.sentCount() != 1 {
+		t.Fatalf("各账号客户端应各发送 1 次, 实际 a=%d b=%d", tgA.sentCount(), tgB.sentCount())
+	}
+	if got := repo.get("ta").Status; got != StatusDone {
+		t.Errorf("ta 应签到成功, 实际 %q", got)
+	}
+	if got := repo.get("tx").Status; got != StatusFailed {
+		t.Errorf("账号不可用的任务应失败, 实际 %q", got)
+	}
+}
+
+// 不同账号对同一 peer 的待确认签到互不串扰 (pending 键含账号)。
+func TestHandleIncomingScopedByAccount(t *testing.T) {
+	now := at(2024, 1, 3, 9, 0)
+	taskA := CheckinTask{ID: "ta", AccountID: "acct-a", PeerID: 7, Time: "09:00", Frequency: FreqDaily, Message: "/c", Status: StatusWaiting, Enabled: true, Verify: true, SuccessWords: []string{"成功"}}
+	taskB := CheckinTask{ID: "tb", AccountID: "acct-b", PeerID: 7, Time: "09:00", Frequency: FreqDaily, Message: "/c", Status: StatusWaiting, Enabled: true, Verify: true, SuccessWords: []string{"成功"}}
+	repo := newFakeRepo(taskA, taskB)
+	tgA, tgB := &fakeTg{}, &fakeTg{}
+	s := NewScheduler(repo, mapResolver{"acct-a": tgA, "acct-b": tgB})
+	s.clock = func() time.Time { return now }
+
+	s.run(context.Background(), taskA, false)
+	s.run(context.Background(), taskB, false)
+
+	// 只有账号 A 收到成功回执: A 升级 done, B 仍 awaiting。
+	s.HandleIncoming("acct-a", IncomingMessage{PeerID: 7, Text: "签到成功", Date: now.Unix() + 2})
+	if got := repo.get("ta").Status; got != StatusDone {
+		t.Errorf("ta 应升级 done, 实际 %q", got)
+	}
+	if got := repo.get("tb").Status; got != StatusAwaiting {
+		t.Errorf("tb 不应被 A 的回执升级, 实际 %q", got)
 	}
 }

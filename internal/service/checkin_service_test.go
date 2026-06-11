@@ -11,8 +11,8 @@ import (
 // 用内存仓库 + TG 桩 + 调度器组装 CheckinService, 验证应用层数据通路。
 func newCheckinSvc() *CheckinService {
 	repo := storage.NewMemory()
-	sched := core.NewScheduler(repo, telegram.NewStub())
-	return NewCheckinService(repo, sched)
+	sched := core.NewScheduler(repo, core.SingleResolver{Client: telegram.NewStub()})
+	return NewCheckinService(repo, sched, "test-acct")
 }
 
 func TestCheckinService_ListAndProgress(t *testing.T) {
@@ -64,8 +64,8 @@ func TestCheckinService_SetEnabledTogglesStatus(t *testing.T) {
 // 这些运行时字段由调度器/表格开关管理, 编辑表单从存量记录继承。
 func TestCheckinService_SaveTaskPreservesRuntimeFields(t *testing.T) {
 	repo := storage.NewMemory()
-	sched := core.NewScheduler(repo, telegram.NewStub())
-	svc := NewCheckinService(repo, sched)
+	sched := core.NewScheduler(repo, core.SingleResolver{Client: telegram.NewStub()})
+	svc := NewCheckinService(repo, sched, "test-acct")
 
 	orig := core.CheckinTask{
 		ID: "edit-1", PeerID: 42, Title: "测试群", Kind: core.KindGroup,

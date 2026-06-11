@@ -63,9 +63,28 @@ func main() {
 	// 应用级界面偏好 (语言等)。
 	settingsStore := config.NewFileSettingsStore(dataPath("settings.json"))
 
-	sessionPath := dataPath(filepath.Join("accounts", primaryID, "session.json"))
-	tg := newTgClient(ctx, credStore, proxyURL, sessionPath)
-	scheduler := core.NewScheduler(repo, tg)
+	// 多账号客户端管理器: 每个账号一个 gotd 客户端, 全员在线。
+	appID, appHash := resolveCredentials(credStore)
+	manager := telegram.NewManager(ctx, dataPath("accounts"), appID, appHash, proxyURL)
+	// 打开全部已有账号的客户端 (调度器跨账号签到的前提)。
+	accs, err := repo.StoredAccounts()
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, a := range accs {
+		if _, err := manager.Open(a.ID); err != nil {
+			log.Printf("[tg] 打开账号 %s 客户端失败: %v", a.ID, err)
+		}
+	}
+	// 主账号客户端: 登录流程与会话/头像等"当前账号"服务暂用它 (1D 接入账号切换)。
+	tg, err := manager.Open(primaryID)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	scheduler := core.NewScheduler(repo, manager)
+	// 各账号客户端的新消息带账号上下文路由给调度器 (回执验证)。
+	manager.SetIncomingHandler(scheduler.HandleIncoming)
 
 	// ---- 创建应用并注册前端可调用的 Service ----
 	app := application.New(application.Options{
@@ -74,7 +93,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(service.NewAccountService(tg)),
 			application.NewService(service.NewDialogService(tg)),
-			application.NewService(service.NewCheckinService(repo, scheduler)),
+			application.NewService(service.NewCheckinService(repo, scheduler, primaryID)),
 			application.NewService(service.NewProxyService(proxyStore, tg)),
 			application.NewService(service.NewCredentialsService(credStore, tg)),
 			application.NewService(service.NewSettingsService(settingsStore)),
@@ -99,9 +118,8 @@ func main() {
 	go scheduler.Start(ctx)
 
 	// 会话列表先以缩略图秒开, 清晰头像后台下载完成后逐个推给前端原地替换。
-	if gt, ok := tg.(*telegram.GoTD); ok {
-		gt.SetEmitter(func(name string, data ...any) { app.Event.Emit(name, data...) })
-	}
+	// 经 Manager 广播到全部账号客户端 (含后续新开的)。
+	manager.SetEmitter(func(name string, data ...any) { app.Event.Emit(name, data...) })
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "TG Checkin",
@@ -188,14 +206,14 @@ func avatarMiddleware(tg core.TgClient) application.Middleware {
 	}
 }
 
-// newTgClient 创建真实 Telegram 客户端 (gotd)。
-// 凭据优先级: 用户自定义 (配置文件) > 环境变量 TGCHECKIN_API_* > 内置默认。
-func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL, sessionPath string) core.TgClient {
+// resolveCredentials 解析 TG API 凭据。
+// 优先级: 用户自定义 (配置文件) > 环境变量 TGCHECKIN_API_* > 内置默认。
+func resolveCredentials(credStore core.CredentialStore) (int, string) {
 	// 1) 用户在设置里保存的自定义凭据 (最高优先级)。
 	if c, err := credStore.GetCredentials(); err == nil && c.IsCustom() {
 		appID, appHash := c.Resolve()
-		log.Printf("[tg] 接入 Telegram (gotd), app_id=%d (自定义), proxy=%t", appID, proxyURL != "")
-		return telegram.NewGoTD(ctx, appID, appHash, sessionPath, proxyURL)
+		log.Printf("[tg] API 凭据: app_id=%d (自定义)", appID)
+		return appID, appHash
 	}
 
 	// 2) 环境变量覆盖; 3) 内置默认。
@@ -211,8 +229,8 @@ func newTgClient(ctx context.Context, credStore core.CredentialStore, proxyURL, 
 	if v := os.Getenv("TGCHECKIN_API_HASH"); v != "" {
 		appHash = v
 	}
-	log.Printf("[tg] 接入 Telegram (gotd), app_id=%d, proxy=%t", appID, proxyURL != "")
-	return telegram.NewGoTD(ctx, appID, appHash, sessionPath, proxyURL)
+	log.Printf("[tg] API 凭据: app_id=%d", appID)
+	return appID, appHash
 }
 
 // ensurePrimaryAccount 返回主账号 ID: accounts 表首个; 空表 (全新安装) 时生成占位入库。

@@ -25,8 +25,8 @@ const dateFmt = "2006-01-02"
 //     错过整点 (开机晚、休眠唤醒、卡顿) 也能在下一次 tick 补签, 而非整天漏签。
 //   - inflight 去重保证同一任务不会被并发触发两次 (tick 与手动签到竞争)。
 type Scheduler struct {
-	repo Repository
-	tg   TgClient
+	repo     Repository
+	resolver TgResolver // 按任务的 AccountID 路由到对应账号的客户端
 
 	// OnChange 在任务状态发生变化 (签到完成/失败、跨天重置) 后被调用,
 	// 供上层 (main) 把变更推送给前端做界面刷新。可为 nil。
@@ -38,8 +38,14 @@ type Scheduler struct {
 	mu       sync.Mutex
 	inflight map[string]bool // 正在执行的任务 ID, 防止并发重复触发
 
-	pendMu  sync.Mutex              // 保护 pending
-	pending map[int64]pendingVerify // peerID -> 已发送、等回执验证的签到
+	pendMu  sync.Mutex                // 保护 pending
+	pending map[pendKey]pendingVerify // (账号, peer) -> 已发送、等回执验证的签到
+}
+
+// pendKey 是待确认签到的索引键: 不同账号可对同一个群/机器人各有任务, 须按账号区分。
+type pendKey struct {
+	accountID string
+	peerID    int64
 }
 
 // pendingVerify 是一条 "已发送、等回执命中成功词" 的待确认签到。
@@ -60,13 +66,13 @@ func (s *Scheduler) notify() {
 }
 
 // NewScheduler 构造调度器。
-func NewScheduler(repo Repository, tg TgClient) *Scheduler {
+func NewScheduler(repo Repository, resolver TgResolver) *Scheduler {
 	return &Scheduler{
 		repo:     repo,
-		tg:       tg,
+		resolver: resolver,
 		clock:    time.Now,
 		inflight: map[string]bool{},
-		pending:  map[int64]pendingVerify{},
+		pending:  map[pendKey]pendingVerify{},
 	}
 }
 
@@ -74,8 +80,8 @@ func NewScheduler(repo Repository, tg TgClient) *Scheduler {
 func (s *Scheduler) Start(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
-	// 订阅会话新消息: 回执验证靠事件监听把 "已发送" 异步升级为 "签到成功"。
-	s.tg.SubscribeMessages(s.handleIncoming)
+	// 注: 会话新消息的订阅在 main 完成 (telegram.Manager.SetIncomingHandler → HandleIncoming),
+	// 每个账号客户端各自订阅并带上账号上下文。
 	// 启动先把残留的 "进行中" 复位: 进程上次在签到途中退出会留下持久化的 running,
 	// 但 inflight 是内存态、重启已丢失, 不复位会卡死在进行中。
 	s.resetStaleRunning()
@@ -113,7 +119,7 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 		// 错过了, 复位后会立即补签, 而不是要等到明天。awaiting 跨天未确认即作罢 (清 pending)。
 		if (t.Status == StatusDone || t.Status == StatusFailed || t.Status == StatusAwaiting) && !ranToday {
 			if t.Status == StatusAwaiting {
-				s.removePending(t.PeerID)
+				s.removePending(t.AccountID, t.PeerID)
 			}
 			t.Status = StatusWaiting
 			t.NextRunAt = scheduledFrom(t, now)
@@ -193,7 +199,12 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 	// jitter 睡眠之后再取时间: 23:59 的任务延迟过午夜时, 日期/streak 必须记到实际发送日。
 	now := s.clock()
 	sentAt := now.Unix()
-	sendErr := s.tg.SendMessage(ctx, t.PeerID, t.TopicID, t.Message)
+	var sendErr error
+	if client, ok := s.resolver.Resolve(t.AccountID); ok {
+		sendErr = client.SendMessage(ctx, t.PeerID, t.TopicID, t.Message)
+	} else {
+		sendErr = fmt.Errorf("账号客户端不可用 (account=%s)", t.AccountID)
+	}
 	log := RunLog{TaskID: t.ID, AccountID: t.AccountID, At: sentAt, Message: t.Message}
 	today := now.Format(dateFmt)
 
@@ -239,22 +250,22 @@ func (s *Scheduler) run(ctx context.Context, t CheckinTask, jitter bool) (logRes
 // addPending 登记一条待回执验证的签到 (同一 peer 以最新发送为准)。
 func (s *Scheduler) addPending(p pendingVerify) {
 	s.pendMu.Lock()
-	s.pending[p.peerID] = p
+	s.pending[pendKey{p.accountID, p.peerID}] = p
 	s.pendMu.Unlock()
 }
 
-// removePending 移除某 peer 的待确认登记 (确认成功 / 跨天作罢时)。
-func (s *Scheduler) removePending(peerID int64) {
+// removePending 移除某账号某 peer 的待确认登记 (确认成功 / 跨天作罢时)。
+func (s *Scheduler) removePending(accountID string, peerID int64) {
 	s.pendMu.Lock()
-	delete(s.pending, peerID)
+	delete(s.pending, pendKey{accountID, peerID})
 	s.pendMu.Unlock()
 }
 
-// handleIncoming 处理收到的会话新消息: 命中待确认签到的成功词则升级为成功, 否则记一条未匹配。
-// 由 TgClient 的更新流在后台 goroutine 调用。
-func (s *Scheduler) handleIncoming(ev IncomingMessage) {
+// HandleIncoming 处理某账号收到的会话新消息: 命中待确认签到的成功词则升级为成功,
+// 否则记一条未匹配。由 telegram.Manager 按账号上下文在后台 goroutine 调用。
+func (s *Scheduler) HandleIncoming(accountID string, ev IncomingMessage) {
 	s.pendMu.Lock()
-	p, ok := s.pending[ev.PeerID]
+	p, ok := s.pending[pendKey{accountID, ev.PeerID}]
 	s.pendMu.Unlock()
 	if !ok || ev.Date < p.sentAt {
 		return // 该会话无待确认签到, 或消息早于本次发送
@@ -276,7 +287,7 @@ func (s *Scheduler) handleIncoming(ev IncomingMessage) {
 
 // confirmSuccess 把一条待确认签到升级为 "签到成功" (写 reply_match、加 streak、转 done)。
 func (s *Scheduler) confirmSuccess(p pendingVerify, reply string, now time.Time) {
-	s.removePending(p.peerID)
+	s.removePending(p.accountID, p.peerID)
 	t, err := s.repo.Task(p.taskID)
 	if err != nil {
 		slog.Warn("回执验证: 查任务失败 (跳过升级)", "task", p.taskID, "err", err)
@@ -320,7 +331,13 @@ func (s *Scheduler) reconcileAwaiting(ctx context.Context) {
 		}
 		words := nonEmpty(t.SuccessWords)
 		p := pendingVerify{taskID: t.ID, accountID: t.AccountID, peerID: t.PeerID, sentAt: sentAt, words: words}
-		msgs, err := s.tg.RecentIncoming(ctx, t.PeerID, sentAt)
+		client, okc := s.resolver.Resolve(t.AccountID)
+		if !okc {
+			slog.Warn("回执补查: 账号客户端不可用 (仅登记监听)", "task", t.ID, "account", t.AccountID)
+			s.addPending(p)
+			continue
+		}
+		msgs, err := client.RecentIncoming(ctx, t.PeerID, sentAt)
 		if err != nil {
 			slog.Warn("回执补查: 拉历史失败 (仅登记监听)", "task", t.ID, "err", err)
 			s.addPending(p)

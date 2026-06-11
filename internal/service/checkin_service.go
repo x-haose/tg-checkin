@@ -15,11 +15,14 @@ import (
 type CheckinService struct {
 	repo  core.Repository
 	sched *core.Scheduler
+	// defaultAccountID: 前端 (旧 bindings) 未传账号的任务归属此账号,
+	// 保证调度器能路由到客户端。1D 引入"当前账号"上下文后由其取代。
+	defaultAccountID string
 }
 
 // NewCheckinService 构造 CheckinService。
-func NewCheckinService(repo core.Repository, sched *core.Scheduler) *CheckinService {
-	return &CheckinService{repo: repo, sched: sched}
+func NewCheckinService(repo core.Repository, sched *core.Scheduler, defaultAccountID string) *CheckinService {
+	return &CheckinService{repo: repo, sched: sched, defaultAccountID: defaultAccountID}
 }
 
 // Progress 是当日签到进度, 供概览页展示。
@@ -46,6 +49,9 @@ func (s *CheckinService) GetTask(id string) (core.CheckinTask, error) {
 func (s *CheckinService) SaveTask(t core.CheckinTask) error {
 	if err := t.Validate(); err != nil {
 		return fmt.Errorf("任务配置无效: %w", err)
+	}
+	if t.AccountID == "" {
+		t.AccountID = s.defaultAccountID // 调度器按账号路由, 不能落空
 	}
 	if existing, err := s.repo.Task(t.ID); err == nil {
 		t.Streak = existing.Streak
