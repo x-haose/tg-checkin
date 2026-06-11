@@ -7,14 +7,19 @@ import (
 	"github.com/x-haose/tg-checkin/internal/core"
 )
 
+// CredentialsApplier 是"把 API 凭据应用到连接"的最小接口 (telegram.Manager 广播)。
+type CredentialsApplier interface {
+	SetCredentials(ctx context.Context, appID int, appHash string) error
+}
+
 // CredentialsService 暴露 Telegram API 凭据的读取与保存; 保存后即时应用 (重连)。
 type CredentialsService struct {
 	store core.CredentialStore
-	tg    core.TgClient
+	tg    CredentialsApplier
 }
 
 // NewCredentialsService 构造 CredentialsService。
-func NewCredentialsService(store core.CredentialStore, tg core.TgClient) *CredentialsService {
+func NewCredentialsService(store core.CredentialStore, tg CredentialsApplier) *CredentialsService {
 	return &CredentialsService{store: store, tg: tg}
 }
 

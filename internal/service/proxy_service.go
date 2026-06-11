@@ -7,14 +7,19 @@ import (
 	"github.com/x-haose/tg-checkin/internal/core"
 )
 
-// ProxyService 暴露代理设置的读取与保存; 保存后即时应用 (重连)。
+// ProxyApplier 是"把代理应用到连接"的最小接口 (telegram.Manager 广播到全部账号客户端)。
+type ProxyApplier interface {
+	SetProxy(ctx context.Context, proxyURL string) error
+}
+
+// ProxyService 暴露代理设置的读取与保存; 保存后即时应用 (重连, 多账号广播)。
 type ProxyService struct {
 	store core.ProxyStore
-	tg    core.TgClient
+	tg    ProxyApplier
 }
 
 // NewProxyService 构造 ProxyService。
-func NewProxyService(store core.ProxyStore, tg core.TgClient) *ProxyService {
+func NewProxyService(store core.ProxyStore, tg ProxyApplier) *ProxyService {
 	return &ProxyService{store: store, tg: tg}
 }
 

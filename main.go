@@ -76,11 +76,18 @@ func main() {
 			log.Printf("[tg] 打开账号 %s 客户端失败: %v", a.ID, err)
 		}
 	}
-	// 主账号客户端: 登录流程与会话/头像等"当前账号"服务暂用它 (1D 接入账号切换)。
-	tg, err := manager.Open(primaryID)
-	if err != nil {
+	if _, err := manager.Open(primaryID); err != nil {
 		log.Fatal(err)
 	}
+
+	// 当前账号 (工作区视角): settings 里的持久化选择, 失效则回落主账号。
+	currentID := primaryID
+	if st, err := settingsStore.GetSettings(); err == nil && st.CurrentAccountID != "" {
+		if _, ok := manager.Get(st.CurrentAccountID); ok {
+			currentID = st.CurrentAccountID
+		}
+	}
+	hub := service.NewAccountHub(manager, settingsStore, currentID)
 
 	scheduler := core.NewScheduler(repo, manager)
 	// 各账号客户端的新消息带账号上下文路由给调度器 (回执验证)。
@@ -91,16 +98,16 @@ func main() {
 		Name:        "TG Checkin",
 		Description: "Telegram 群组/机器人定时自动签到",
 		Services: []application.Service{
-			application.NewService(service.NewAccountService(tg)),
-			application.NewService(service.NewDialogService(tg)),
-			application.NewService(service.NewCheckinService(repo, scheduler, primaryID)),
-			application.NewService(service.NewProxyService(proxyStore, tg)),
-			application.NewService(service.NewCredentialsService(credStore, tg)),
+			application.NewService(service.NewAccountService(hub, manager, repo)),
+			application.NewService(service.NewDialogService(hub)),
+			application.NewService(service.NewCheckinService(repo, scheduler, hub.ID)),
+			application.NewService(service.NewProxyService(proxyStore, manager)),
+			application.NewService(service.NewCredentialsService(credStore, manager)),
 			application.NewService(service.NewSettingsService(settingsStore)),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
-			Middleware: avatarMiddleware(tg),
+			Middleware: avatarMiddleware(manager, hub),
 		},
 		Mac: application.MacOptions{
 			// 关闭窗口不退出: 转为后台常驻 (托盘/菜单栏), 自动签到继续运行。
@@ -167,21 +174,39 @@ func main() {
 	}
 }
 
-// avatarMiddleware 提供按需头像端点 GET /avatars/{peerId}:
+// avatarMiddleware 提供按需头像端点:
+//
+//	GET /avatars/{accountId}/{peerId}  指定账号
+//	GET /avatars/{peerId}              当前账号 (旧 URL 兼容)
+//
 // 命中磁盘缓存秒返回, 未命中才经 MTProto 下载并写盘; 无头像/出错返回 404 (前端回退到 emoji)。
 // 浏览器只请求可见头像, 天然限流, 避免启动时一拥而上下载全部导致超时。
-func avatarMiddleware(tg core.TgClient) application.Middleware {
-	gt, ok := tg.(*telegram.GoTD)
+func avatarMiddleware(manager *telegram.Manager, hub *service.AccountHub) application.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			const prefix = "/avatars/"
-			if !ok || !strings.HasPrefix(r.URL.Path, prefix) {
+			if !strings.HasPrefix(r.URL.Path, prefix) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			idStr := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), ".jpg")
+			rest := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, prefix), ".jpg")
+			accountID := hub.ID()
+			idStr := rest
+			if i := strings.IndexByte(rest, '/'); i >= 0 {
+				accountID, idStr = rest[:i], rest[i+1:]
+			}
 			id, err := strconv.ParseInt(idStr, 10, 64)
 			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			client, okc := manager.Get(accountID)
+			if !okc {
+				http.NotFound(w, r)
+				return
+			}
+			gt, okg := client.(*telegram.GoTD)
+			if !okg {
 				http.NotFound(w, r)
 				return
 			}

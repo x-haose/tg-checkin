@@ -26,7 +26,14 @@ func (s *SettingsService) Save(cfg core.AppSettings) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	if err := s.store.SaveSettings(cfg); err != nil {
+	// 读-改-写合并: 本服务只拥有界面偏好 (语言), 不得覆盖 CurrentAccountID
+	// 等由其它写入方管理的字段 (前端旧 bindings 不带该字段, 整体覆盖会清掉账号选择)。
+	existing, err := s.store.GetSettings()
+	if err != nil {
+		return fmt.Errorf("读取应用设置失败: %w", err)
+	}
+	existing.Lang = cfg.Lang
+	if err := s.store.SaveSettings(existing); err != nil {
 		return fmt.Errorf("保存应用设置失败: %w", err)
 	}
 	return nil

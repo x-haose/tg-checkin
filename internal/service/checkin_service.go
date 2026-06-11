@@ -12,17 +12,17 @@ import (
 )
 
 // CheckinService 暴露签到任务的增删改查、立即执行与日志查询。
+// 列表/进度/日志均为工作区视角 (只看当前账号); 调度执行不受影响 (按任务账号路由)。
 type CheckinService struct {
 	repo  core.Repository
 	sched *core.Scheduler
-	// defaultAccountID: 前端 (旧 bindings) 未传账号的任务归属此账号,
-	// 保证调度器能路由到客户端。1D 引入"当前账号"上下文后由其取代。
-	defaultAccountID string
+	// currentAccount 返回当前账号 ID (main 注入 AccountHub.ID)。
+	currentAccount func() string
 }
 
 // NewCheckinService 构造 CheckinService。
-func NewCheckinService(repo core.Repository, sched *core.Scheduler, defaultAccountID string) *CheckinService {
-	return &CheckinService{repo: repo, sched: sched, defaultAccountID: defaultAccountID}
+func NewCheckinService(repo core.Repository, sched *core.Scheduler, currentAccount func() string) *CheckinService {
+	return &CheckinService{repo: repo, sched: sched, currentAccount: currentAccount}
 }
 
 // Progress 是当日签到进度, 供概览页展示。
@@ -31,9 +31,9 @@ type Progress struct {
 	Total int `json:"total"`
 }
 
-// ListTasks 返回全部签到任务。
+// ListTasks 返回当前账号的签到任务 (工作区视角)。
 func (s *CheckinService) ListTasks() ([]core.CheckinTask, error) {
-	return s.repo.Tasks()
+	return s.repo.TasksByAccount(s.currentAccount())
 }
 
 // GetTask 按 ID 返回单个任务。
@@ -51,7 +51,7 @@ func (s *CheckinService) SaveTask(t core.CheckinTask) error {
 		return fmt.Errorf("任务配置无效: %w", err)
 	}
 	if t.AccountID == "" {
-		t.AccountID = s.defaultAccountID // 调度器按账号路由, 不能落空
+		t.AccountID = s.currentAccount() // 新任务归属当前账号 (调度器按账号路由, 不能落空)
 	}
 	if existing, err := s.repo.Task(t.ID); err == nil {
 		t.Streak = existing.Streak
@@ -108,7 +108,7 @@ func (s *CheckinService) RecentLogs(limit int) ([]core.LogEntry, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	return s.repo.RecentLogs("", limit)
+	return s.repo.RecentLogs(s.currentAccount(), limit)
 }
 
 // History 返回最近 days 天按天聚合的签到统计 (概览热力图用)。
@@ -117,12 +117,12 @@ func (s *CheckinService) History(days int) ([]core.DayStat, error) {
 		days = 14
 	}
 	since := time.Now().AddDate(0, 0, -days).Unix()
-	return s.repo.DailyStats("", since)
+	return s.repo.DailyStats(s.currentAccount(), since)
 }
 
 // TodayProgress 统计当日已完成 / 启用总数。
 func (s *CheckinService) TodayProgress() (Progress, error) {
-	tasks, err := s.repo.Tasks()
+	tasks, err := s.repo.TasksByAccount(s.currentAccount())
 	if err != nil {
 		return Progress{}, fmt.Errorf("读取任务失败: %w", err)
 	}
