@@ -84,7 +84,7 @@
           </div>
           <div class="flex flex-col gap-4">
             <div class="flex items-center gap-3">
-              <div class="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-primary to-violet-400 text-lg shadow-lg shadow-primary/20">✦</div>
+              <img src="/brand.png" alt="" class="size-11 rounded-xl shadow-lg shadow-primary/20" />
               <div>
                 <div class="text-[15px] font-semibold tracking-tight">TG Checkin</div>
                 <div class="font-mono text-[11.5px] text-muted-foreground">v0.1</div>

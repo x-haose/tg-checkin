@@ -58,7 +58,7 @@
     <div class="rounded-2xl border border-border bg-card/70 p-8 shadow-2xl backdrop-blur-xl">
     <!-- 品牌 -->
     <div class="mb-6 flex flex-col items-center text-center">
-      <div class="mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary to-violet-400 text-xl shadow-lg shadow-primary/30">✦</div>
+      <img src="/brand.png" alt="" class="mb-3 size-12 rounded-2xl shadow-lg shadow-primary/30" />
       <h1 class="text-lg font-bold tracking-tight">{t("login.title")}</h1>
       <p class="mt-1 text-[12.5px] text-muted-foreground">{t("login.subtitle")}</p>
     </div>

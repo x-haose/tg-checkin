@@ -38,7 +38,7 @@
 <aside class="flex h-screen w-60 flex-col border-r border-sidebar-border bg-sidebar px-3 pb-4 pt-10">
   <!-- 品牌 (顶部留出 macOS 交通灯空间, 整条可拖拽移动窗口) -->
   <div class="flex items-center gap-2.5 px-2 pb-4" style="--wails-draggable: drag;">
-    <div class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-primary to-violet-400 text-sm shadow-lg shadow-primary/20">✦</div>
+    <img src="/brand.png" alt="" class="size-7 rounded-lg shadow-lg shadow-primary/20" />
     <div class="font-semibold tracking-tight">TG Checkin</div>
     <div class="ml-auto font-mono text-[10px] text-muted-foreground">v0.1</div>
   </div>
