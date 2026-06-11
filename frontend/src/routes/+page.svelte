@@ -175,7 +175,7 @@
         </div>
         <div class="mt-auto font-mono text-[54px] font-semibold leading-none tracking-tight tabular">{countdown}</div>
         <div class="mb-3.5 mt-1 text-[13px] text-muted-foreground">
-          {t("dash.runsAt", { when: formatNextRun(next.nextRunAt, next.status), lang: `${next.langLabel} ${next.langFlag}` })}
+          {t("dash.runsAt", { when: formatNextRun(next.nextRunAt, next.status), lang: next.langLabel })}
         </div>
         <div class="flex gap-2.5">
           <Button size="sm" disabled={nextRunning} onclick={checkinNow}>{nextRunning ? t("dash.checkingIn") : t("dash.checkinNow")}</Button>

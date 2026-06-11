@@ -482,7 +482,7 @@
             <span class="text-[11px] font-medium text-muted-foreground">{t("nt.langLabel")}</span>
             <select bind:value={langCode} class="rounded-lg border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-primary">
               {#each langs as l (l)}
-                <option value={l}>{langOf(l).flag} {langOf(l).label}</option>
+                <option value={l}>{langOf(l)}</option>
               {/each}
             </select>
           </div>

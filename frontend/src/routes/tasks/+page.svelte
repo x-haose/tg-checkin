@@ -300,7 +300,7 @@
     </td>
     <td class="border-b border-border/60 px-3.5 py-2.5 font-mono font-medium">{task.time}</td>
     <td class="border-b border-border/60 px-3.5 py-2.5 text-muted-foreground">{t(FREQ_LABEL[task.frequency])}</td>
-    <td class="border-b border-border/60 px-3.5 py-2.5">{task.langFlag} {task.langLabel}</td>
+    <td class="border-b border-border/60 px-3.5 py-2.5">{task.langLabel}</td>
     <td class="border-b border-border/60 px-3.5 py-2.5 font-mono text-[11.5px] text-primary">{formatNextRun(task.nextRunAt, task.status)}</td>
     <td class="border-b border-border/60 px-3.5 py-2.5">
       {#if task.streak > 0}

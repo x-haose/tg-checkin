@@ -23,8 +23,7 @@ export interface ViewTask {
   time: string; // HH:mm
   frequency: Frequency;
   langCode: string; // 原始语言代码 (编辑预填用)
-  langFlag: string;
-  langLabel: string;
+  langLabel: string; // 语言母语名 (语言≠国家, 不用国旗 emoji)
   message: string;
   jitterSec: number;
   streak: number;
@@ -100,14 +99,14 @@ const pick = <T>(arr: T[], key: string): T => arr[hash(key) % arr.length];
 export const emojiOf = (key: string): string => pick(EMOJIS, key);
 export const tintOf = (key: string): string => pick(TINTS, key);
 
-const LANG: Record<string, { flag: string; label: string }> = {
-  zh: { flag: "🇨🇳", label: "中文" },
-  en: { flag: "🇬🇧", label: "EN" },
-  ru: { flag: "🇷🇺", label: "RU" },
-  ja: { flag: "🇯🇵", label: "日本語" },
+// 语言标签用母语全名 (语言≠国家, 国旗 emoji 表意不准且有争议)。
+const LANG: Record<string, string> = {
+  zh: "中文",
+  en: "English",
+  ru: "Русский",
+  ja: "日本語",
 };
-export const langOf = (code: string): { flag: string; label: string } =>
-  LANG[code] ?? { flag: "🌐", label: (code || "—").toUpperCase() };
+export const langOf = (code: string): string => LANG[code] ?? (code || "—").toUpperCase();
 
 export const WEEKDAY_KEYS: MsgKey[] = [
   "date.sun", "date.mon", "date.tue", "date.wed", "date.thu", "date.fri", "date.sat",

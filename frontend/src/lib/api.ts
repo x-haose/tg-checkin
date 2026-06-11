@@ -42,7 +42,6 @@ import {
 
 /** Go CheckinTask → 前端 ViewTask (补齐 emoji/渐变/语言/下次执行)。 */
 function toView(t: GoTask): ViewTask {
-  const lang = langOf(t.langCode);
   const status = String(t.status) as CheckinStatus;
   return {
     id: t.id,
@@ -55,8 +54,7 @@ function toView(t: GoTask): ViewTask {
     time: t.time,
     frequency: String(t.frequency) as Frequency,
     langCode: t.langCode,
-    langFlag: lang.flag,
-    langLabel: lang.label,
+    langLabel: langOf(t.langCode),
     message: t.message,
     jitterSec: t.jitterSeconds,
     streak: t.streak,
