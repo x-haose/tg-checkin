@@ -4,15 +4,18 @@
   // 先显示缩略图(随会话列表落盘, 秒得); 后台下完清晰版时收 avatar:ready 事件原地重取替换。
   import { Events } from "@wailsio/runtime";
   import { emojiOf, tintOf } from "$lib/view";
+  import { app } from "$lib/store.svelte";
 
   let {
     peerId,
+    accountId,
     emoji,
     tint,
     class: cls = "size-7 rounded-lg",
     text = "text-sm",
   }: {
     peerId: number;
+    accountId?: string; // 所属账号; 缺省用当前账号 (头像数据按账号目录隔离)
     emoji?: string;
     tint?: string;
     class?: string;
@@ -26,7 +29,11 @@
   let attempt = $state(0);
   let dead = $state(false);
   // ?a= 用于冷启动重试时强制重新请求 (端点 404 不被浏览器缓存, 改变 URL 确保重发)。
-  const src = $derived(peerId ? `/avatars/${peerId}?a=${attempt}` : "");
+  // 账号段缺省取当前账号; 启动早期 currentAccountId 未就绪时退回旧 URL (服务端按当前账号路由)。
+  const acct = $derived(accountId || app.currentAccountId);
+  const src = $derived(
+    peerId ? (acct ? `/avatars/${acct}/${peerId}?a=${attempt}` : `/avatars/${peerId}?a=${attempt}`) : "",
+  );
 
   function onError() {
     // 冷启动时端点可能短暂 404 (尚未连上 / 未拉会话): 退避重试几次再放弃。

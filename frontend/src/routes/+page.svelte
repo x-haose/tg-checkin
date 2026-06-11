@@ -167,7 +167,7 @@
       </div>
       {#if next}
         <div class="mt-3.5 flex items-center gap-3">
-          <Avatar peerId={next.peerId} emoji={next.emoji} tint={next.tint} class="size-10 rounded-xl" text="text-lg" />
+          <Avatar peerId={next.peerId} accountId={next.accountId} emoji={next.emoji} tint={next.tint} class="size-10 rounded-xl" text="text-lg" />
           <div>
             <div class="text-[15px] font-semibold">{next.name}</div>
             <div class="font-mono text-[11.5px] text-muted-foreground">{next.username} · {next.message}</div>
@@ -256,7 +256,7 @@
         {#each upcoming as task (task.id)}
           <div class="flex items-center gap-2.5 border-b border-border/60 py-2 text-[12.5px] last:border-0">
             <span class="w-11 font-mono text-[11.5px] text-primary">{task.time}</span>
-            <Avatar peerId={task.peerId} emoji={task.emoji} tint={task.tint} class="size-6 rounded-md" text="text-[12px]" />
+            <Avatar peerId={task.peerId} accountId={task.accountId} emoji={task.emoji} tint={task.tint} class="size-6 rounded-md" text="text-[12px]" />
             <span class="flex-1 truncate">{task.name}</span>
             <span class="rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] text-primary">{formatNextRun(task.nextRunAt, task.status)}</span>
           </div>

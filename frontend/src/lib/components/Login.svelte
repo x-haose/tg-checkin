@@ -4,9 +4,24 @@
   import { Input } from "$lib/components/ui/input";
   import ConnectionSettings from "$lib/components/ConnectionSettings.svelte";
   import { t } from "$lib/i18n.svelte";
-  import { Phone, KeyRound, ShieldCheck, Loader2, ArrowLeft, Globe } from "@lucide/svelte";
+  import { Phone, KeyRound, ShieldCheck, Loader2, ArrowLeft, Globe, X } from "@lucide/svelte";
+  import { toast } from "$lib/toast.svelte";
 
   let showProxy = $state(false);
+  let canceling = $state(false);
+
+  // 添加账号流程中: 提供"取消添加"返回原账号 (移除占位账号)。
+  async function cancelAdd() {
+    if (canceling) return;
+    canceling = true;
+    try {
+      await app.cancelAddAccount();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      canceling = false;
+    }
+  }
 
   const stage = $derived(String(app.account?.stage ?? "logged_out"));
 
@@ -146,6 +161,17 @@
     <p class="mt-6 text-center text-[11px] text-muted-foreground/70">
       {t("login.disclaimer")}
     </p>
+
+    {#if app.addingAccountId}
+      <button
+        onclick={cancelAdd}
+        disabled={canceling}
+        class="mt-3 flex w-full items-center justify-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+      >
+        {#if canceling}<Loader2 class="size-3.5 animate-spin" />{:else}<X class="size-3.5" />{/if}
+        {t("login.cancelAdd")}
+      </button>
+    {/if}
     </div>
 
     <!-- 代理入口: 国内首次连不上时在此配置 -->

@@ -27,6 +27,8 @@ import type {
   Status as GoStatus,
   Topic,
 } from "../../bindings/github.com/x-haose/tg-checkin/internal/core/models.js";
+import type { AccountView } from "../../bindings/github.com/x-haose/tg-checkin/internal/service/models.js";
+export type { AccountView };
 
 export type { Account, Dialog, DayStat, Folder, LogEntry, RunLog, Topic };
 export type { GoFrequency, GoStatus };
@@ -45,6 +47,7 @@ function toView(t: GoTask): ViewTask {
   const status = String(t.status) as CheckinStatus;
   return {
     id: t.id,
+    accountId: t.accountId,
     name: t.title,
     username: t.username,
     emoji: emojiOf(t.id),
@@ -158,6 +161,32 @@ export async function submitPassword(password: string): Promise<Account> {
 
 export async function logout(): Promise<void> {
   await AccountService.Logout();
+}
+
+// ---- 多账号 ----
+
+/** 全部账号 (按添加顺序, 含当前标记)。 */
+export async function listAccounts(): Promise<AccountView[]> {
+  return AccountService.List();
+}
+
+export async function currentAccountId(): Promise<string> {
+  return AccountService.CurrentID();
+}
+
+/** 切换当前账号 (工作区视角), 返回该账号的登录状态。 */
+export async function switchAccount(id: string): Promise<Account> {
+  return AccountService.Switch(id);
+}
+
+/** 新建账号 (占位+切换过去), 返回其 ID; 前端随后走登录流程。 */
+export async function addAccount(): Promise<string> {
+  return AccountService.Add();
+}
+
+/** 删除账号: 登出 + 删本地数据 + 删其全部任务。 */
+export async function removeAccount(id: string): Promise<void> {
+  await AccountService.Remove(id);
 }
 
 // ---- 代理 ----

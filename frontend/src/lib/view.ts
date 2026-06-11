@@ -14,6 +14,7 @@ export type RunEventKind = "sent" | "send_failed" | "reply_unmatch" | "reply_mat
 /** 页面使用的任务视图模型 (Go CheckinTask + 派生展示字段)。 */
 export interface ViewTask {
   id: string;
+  accountId: string; // 所属账号 (头像端点按账号取数据)
   name: string;
   username: string;
   emoji: string;

@@ -1,13 +1,20 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { LayoutGrid, ListChecks, ScrollText, Settings, LogOut, UserPlus, Check } from "@lucide/svelte";
+  import { LayoutGrid, ListChecks, ScrollText, Settings, LogOut, UserPlus, Check, Trash2, Loader2 } from "@lucide/svelte";
   import { app } from "$lib/store.svelte";
   import { errMsg, toast } from "$lib/toast.svelte";
+  import { confirmDialog } from "$lib/confirm.svelte";
   import { t } from "$lib/i18n.svelte";
+  import type { AccountView } from "$lib/api";
 
-  // 账号弹层 (多账号入口的雏形: 当前账号 + 退出 + 预留添加/切换)。
+  // 账号弹层: 账号列表 (点击切换) + 添加账号 + 当前账号退出登录 + 逐账号删除。
   let acctOpen = $state(false);
   let loggingOut = $state(false);
+  let switchingId = $state<string | null>(null);
+  let adding = $state(false);
+
+  const accountName = (a: AccountView) => a.displayName || a.phone || t("sidebar.unnamedAccount");
+
   async function logout() {
     loggingOut = true;
     try {
@@ -17,6 +24,49 @@
       toast.error(t("sidebar.logoutFailed", { msg: errMsg(e) }));
     } finally {
       loggingOut = false;
+    }
+  }
+
+  async function switchTo(a: AccountView) {
+    if (a.current || switchingId) return;
+    switchingId = a.id;
+    try {
+      await app.switchAccount(a.id);
+      acctOpen = false;
+    } catch (e) {
+      toast.error(t("sidebar.switchFailed", { msg: errMsg(e) }));
+    } finally {
+      switchingId = null;
+    }
+  }
+
+  async function addAccount() {
+    if (adding) return;
+    adding = true;
+    try {
+      await app.addAccount(); // 切到新占位账号 → 门禁自动进登录页
+      acctOpen = false;
+    } catch (e) {
+      toast.error(t("sidebar.addFailed", { msg: errMsg(e) }));
+    } finally {
+      adding = false;
+    }
+  }
+
+  async function removeAccount(a: AccountView) {
+    const name = accountName(a);
+    const ok = await confirmDialog.ask({
+      title: t("sidebar.removeAccountTitle", { name }),
+      description: t("sidebar.removeAccountDesc"),
+      confirmText: t("common.delete"),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await app.removeAccount(a.id);
+      toast.success(t("sidebar.accountRemoved", { name }));
+    } catch (e) {
+      toast.error(t("sidebar.removeAccountFailed", { msg: errMsg(e) }));
     }
   }
 
@@ -63,23 +113,47 @@
       <!-- 点击空白关闭 -->
       <button class="fixed inset-0 z-30 cursor-default" onclick={() => (acctOpen = false)} tabindex="-1" aria-hidden="true"></button>
       <div class="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-border bg-card p-1 shadow-2xl">
-        <!-- 当前账号 -->
-        <div class="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
-          <div class="grid size-7 place-items-center rounded-full bg-gradient-to-br from-orange-400 to-amber-300 text-xs font-semibold text-zinc-900">
-            {(app.account?.displayName ?? "?").slice(0, 1)}
+        <!-- 账号列表: 点击切换; 悬停露出删除 -->
+        {#each app.accounts as a (a.id)}
+          <div class="group/acct relative flex items-center">
+            <button
+              onclick={() => switchTo(a)}
+              disabled={switchingId !== null}
+              class="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent disabled:opacity-60"
+            >
+              <div class="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-orange-400 to-amber-300 text-xs font-semibold text-zinc-900">
+                {accountName(a).slice(0, 1)}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-[12.5px] font-medium">{accountName(a)}</div>
+                <div class="truncate font-mono text-[11px] text-muted-foreground">{a.phone || "—"}</div>
+              </div>
+              {#if switchingId === a.id}
+                <Loader2 class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+              {:else if a.current}
+                <Check class="size-3.5 shrink-0 text-primary" />
+              {/if}
+            </button>
+            <button
+              onclick={() => removeAccount(a)}
+              title={t("common.delete")}
+              class="absolute right-1.5 hidden rounded-md p-1.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive group-hover/acct:block
+                {a.current || switchingId === a.id ? '!hidden' : ''}"
+            >
+              <Trash2 class="size-3.5" />
+            </button>
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-[12.5px] font-medium">{app.account?.displayName || t("sidebar.notLoggedIn")}</div>
-            <div class="font-mono text-[11px] text-muted-foreground">{app.account?.phone || "—"}</div>
-          </div>
-          <Check class="size-3.5 text-primary" />
-        </div>
+        {/each}
         <div class="my-1 h-px bg-border"></div>
-        <!-- 多账号占位 -->
-        <div class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] text-muted-foreground/60" title={t("sidebar.multiAccountSoon")}>
-          <UserPlus class="size-4" /> {t("sidebar.addAccount")}
-          <span class="ml-auto text-[10px]">{t("sidebar.comingSoon")}</span>
-        </div>
+        <!-- 添加账号 -->
+        <button
+          onclick={addAccount}
+          disabled={adding}
+          class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors hover:bg-accent disabled:opacity-50"
+        >
+          {#if adding}<Loader2 class="size-4 animate-spin" />{:else}<UserPlus class="size-4" />{/if}
+          {t("sidebar.addAccount")}
+        </button>
         <button
           onclick={logout}
           disabled={loggingOut}

@@ -32,6 +32,8 @@ type AccountView struct {
 }
 
 // List 返回全部账号 (按添加顺序, 标记当前选中)。
+// 身份缺失的存量账号 (登录早于多账号功能, 没走过 completeIdentity) 顺带从
+// 在线客户端探测补全 —— 连上后 Account() 是本地状态读取, 短超时不阻塞弹层。
 func (s *AccountService) List() ([]AccountView, error) {
 	accs, err := s.repo.StoredAccounts()
 	if err != nil {
@@ -40,6 +42,18 @@ func (s *AccountService) List() ([]AccountView, error) {
 	cur := s.hub.ID()
 	out := make([]AccountView, 0, len(accs))
 	for _, a := range accs {
+		if a.DisplayName == "" && a.Phone == "" {
+			if c, ok := s.manager.Get(a.ID); ok {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				if acc, err := c.Account(ctx); err == nil && acc.Stage == core.StageAuthorized {
+					a.Phone, a.DisplayName = acc.Phone, acc.DisplayName
+					if err := s.repo.SaveStoredAccount(a); err != nil {
+						slog.Warn("补全账号身份: 保存失败", "account", a.ID, "err", err)
+					}
+				}
+				cancel()
+			}
+		}
 		out = append(out, AccountView{
 			ID: a.ID, Phone: a.Phone, DisplayName: a.DisplayName, Current: a.ID == cur,
 		})

@@ -280,7 +280,7 @@
     </td>
     <td class="border-b border-border/60 px-3.5 py-2.5">
       <div class="flex items-center gap-2.5">
-        <Avatar peerId={task.peerId} emoji={task.emoji} tint={task.tint} />
+        <Avatar peerId={task.peerId} accountId={task.accountId} emoji={task.emoji} tint={task.tint} />
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="truncate font-medium">{task.name}</span>
