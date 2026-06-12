@@ -78,3 +78,5 @@ require (
 	modernc.org/memory v1.11.0 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )
+
+replace github.com/wailsapp/wails/v3 => github.com/x-haose/wails/v3 v3.0.0-alpha.99.0.20260612122312-43569fe6bbfe
